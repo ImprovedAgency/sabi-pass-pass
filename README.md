@@ -52,4 +52,10 @@ pythonw lanceur.pyw
 | `installateur/` | l'installation et la fabrication du zip |
 | `marque/` | le logo |
 
-Les composants livrés avec l'application et leurs licences sont dans [COMPOSANTS.md](COMPOSANTS.md).
+## Licence
+
+Copyright (C) 2026 Improved Agency
+
+Sabi Pass Pass est un logiciel libre, sous [licence GNU GPL, version 3](LICENSE). Tu peux l'utiliser, l'étudier, le modifier et le partager. Si tu distribues une version modifiée, elle doit rester sous la même licence, avec son code source. Il est fourni sans aucune garantie.
+
+Les composants livrés avec l'application, leurs licences et leur code source sont dans [COMPOSANTS.md](COMPOSANTS.md).

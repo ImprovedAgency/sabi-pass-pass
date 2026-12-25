@@ -89,6 +89,7 @@ def main():
     # Une fenêtre noire passe une fraction de seconde : c'est le prix d'un fichier que tout Windows accepte de lancer.
     (contenu.parent / "Installer Sabi Pass Pass.cmd").write_text(
         '@start "" "%~dp0contenu\\moteur\\pythonw.exe" "%~dp0contenu\\installer.py"\r\n', "ascii", newline="")
+    shutil.copyfile(APPLI / "LICENSE", contenu.parent / "Licence.txt")
     shutil.copyfile(APPLI / "COMPOSANTS.md", contenu.parent / "Composants et licences.txt")
     fichiers = [f for f in PAQUET.rglob("*") if f.is_file()]
     print(f"{len(fichiers)} fichiers, {sum(f.stat().st_size for f in fichiers) / 1e6:.0f} Mo")
