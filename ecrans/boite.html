@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0d26">
+<meta name="robots" content="noindex">
+<title>Boîte à médias</title>
+<link rel="apple-touch-icon" href="s/icone-180.png">
+<link rel="icon" href="s/icone-180.png">
+<link rel="stylesheet" href="s/commun.css">
+<link rel="stylesheet" href="s/coffre.css">
+<link rel="stylesheet" href="s/boite.css">
+<link rel="stylesheet" href="s/jeu.css">
+<script type="module" src="s/boite.js"></script>
+</head>
+<body>
+<header id="ciel"><div id="coffre"></div></header>
+<main>
+  <section id="invitation">
+    <h1 id="titre">La boîte à médias</h1>
+    <p id="explication" role="status"></p>
+    <div id="deposer" hidden>
+      <label id="prenom"><span>Ton prénom</span><input id="nom" maxlength="24" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" placeholder="Facultatif"></label>
+      <button class="bouton fort" id="choisir">Choisir des fichiers</button>
+      <input type="file" id="champ" accept="image/*,video/*,audio/*,.dng,.cr2,.cr3,.nef,.arw,.raf,.m4a,.qta,.caf,.amr" multiple hidden>
+      <p id="detail"></p>
+    </div>
+  </section>
+  <section id="part-jeu" hidden>
+    <svg id="mascotte" viewBox="-46 -46 92 92" aria-hidden="true"></svg>
+    <div><h2>La balle brûlante</h2><p id="jeu-texte">Un jeu à plusieurs, chacun son téléphone. Garde la balle, mais lance-la avant qu'elle explose.</p></div>
+    <button class="bouton" id="jouer">Jouer</button>
+  </section>
+  <section id="part-miennes" hidden>
+    <h2 id="compte" aria-live="polite"></h2>
+    <ul class="planche" id="miennes"></ul>
+  </section>
+  <section id="part-album" hidden>
+    <h2>L'album</h2>
+    <ul class="planche" id="album"></ul>
+  </section>
+  <a id="retour" hidden>Revenir à ma conversation</a>
+</main>
+<dialog id="vue" aria-label="Aperçu">
+  <div id="cadre"></div>
+  <p id="vue-de"></p>
+  <div class="rang"><button class="bouton" id="vue-fermer">Fermer</button><button class="bouton" id="vue-retirer" hidden>Retirer</button><a class="bouton fort" id="vue-garder" hidden>Télécharger</a></div>
+</dialog>
+</body>
+</html>

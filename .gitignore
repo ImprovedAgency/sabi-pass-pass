@@ -1,0 +1,13 @@
+# Ce qui appartient à ce PC : code secret, certificat, fichiers envoyés, journal.
+data/
+envois/
+*.pem
+*.key
+etat.json
+journal.log*
+# Ce qui se refabrique.
+__pycache__/
+installateur/paquet/
+*.zip
+# Notes de travail.
+etude/

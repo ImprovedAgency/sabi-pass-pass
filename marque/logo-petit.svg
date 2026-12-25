@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>Sabi Pass Pass</title><defs><linearGradient id="nuit" x2="0" y2="1"><stop stop-color="#352e80"/><stop offset="1" stop-color="#14112f"/></linearGradient>
+<linearGradient id="bleu" gradientUnits="userSpaceOnUse" x1="160" y1="60" x2="340" y2="260"><stop stop-color="#bcc6ff"/><stop offset="1" stop-color="#7d8efb"/></linearGradient>
+<linearGradient id="corail" gradientUnits="userSpaceOnUse" x1="170" y1="260" x2="350" y2="450"><stop stop-color="#ffb799"/><stop offset="1" stop-color="#ff8159"/></linearGradient>
+<radialGradient id="balle" cx=".36" cy=".28" r=".8"><stop stop-color="#fff0b8"/><stop offset=".45" stop-color="#ffcd45"/><stop offset="1" stop-color="#f2a30f"/></radialGradient></defs><rect width="512" height="512" rx="116" fill="url(#nuit)"/><g fill="none" stroke-linecap="round" stroke-width="84"><path d="M337.8 139.2A87 87 0 1 0 176.5 204.4" stroke="url(#bleu)"/><path d="M174.2 372.8A87 87 0 1 0 335.5 307.6" stroke="url(#corail)"/></g>
+<circle cx="256" cy="256" r="71" fill="#1f1a4c"/><circle cx="256" cy="256" r="60" fill="url(#balle)"/><g fill="#17143a"></g></svg>

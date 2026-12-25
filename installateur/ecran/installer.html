@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installer Sabi Pass Pass</title>
+<link rel="icon" href="icone-180.png">
+<link rel="stylesheet" href="installer.css">
+<script type="module" src="installer.js"></script>
+</head>
+<body>
+<div id="scene" aria-hidden="true">
+  <img src="duo.webp" alt="">
+  <svg viewBox="0 0 1584 672" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <radialGradient id="or" cx=".34" cy=".26" r=".9"><stop offset="0" stop-color="#fff6d6"/><stop offset=".35" stop-color="#ffd45c"/><stop offset="1" stop-color="#e8960a"/></radialGradient>
+      <radialGradient id="aura"><stop offset="0" stop-color="#ffc93c" stop-opacity=".5"/><stop offset="1" stop-color="#ffc93c" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g id="points"></g>
+    <g id="telephone" class="tete" transform="translate(413 386) rotate(-4)"></g>
+    <g id="ordinateur" class="tete" transform="translate(1201 410) rotate(1.5)"></g>
+    <g id="traine"></g>
+    <ellipse id="ombre" rx="26" ry="6" cy="556" fill="#05041a"/>
+    <g id="balle"><circle r="62" fill="url(#aura)"/><circle r="25" fill="url(#or)"/></g>
+  </svg>
+</div>
+<main>
+  <section id="accueil">
+    <h1 id="titre">Sabi Pass Pass</h1>
+    <p id="phrase"></p>
+    <div class="rang"><button class="fort" id="oui"></button><button class="doux" id="non" hidden>Annuler</button></div>
+    <details id="choix"><summary>Choisir les détails</summary><div>
+      <label><input type="checkbox" id="c-bureau" checked> Une icône sur le Bureau</label>
+      <label><input type="checkbox" id="c-clic" checked> « Passer à l'iPhone » dans le clic droit</label>
+      <label><input type="checkbox" id="c-fond"> Toujours prêt, dès que Windows démarre</label></div></details>
+    <label id="garder" hidden><input type="checkbox" id="c-garder" checked> Garder ma conversation, pour une prochaine fois</label>
+    <small id="note"></small>
+  </section>
+  <section id="travail" hidden>
+    <h1 id="part">0 %</h1>
+    <p id="texte" role="status"></p>
+    <small id="aide" hidden>Une fenêtre de Windows va s'ouvrir. Réponds « Oui » : c'est ce qui laisse tes téléphones joindre ce PC, sur ton Wi-Fi seulement.</small>
+  </section>
+  <section id="fini" hidden>
+    <h1 id="fini-titre"></h1>
+    <p id="fini-phrase"></p>
+    <div class="rang"><button class="fort" id="ouvrir"></button><button class="doux" id="porte" hidden>Redemander à Windows</button></div>
+  </section>
+  <section id="rate" hidden>
+    <h1>Ça n'a pas marché</h1>
+    <p id="erreur" role="alert"></p>
+    <div class="rang"><button class="fort" id="encore">Réessayer</button><button class="doux" id="laisser">Fermer</button></div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sabi Pass Pass</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="s/commun.css">
+<link rel="stylesheet" href="s/guide.css">
+<link rel="stylesheet" href="s/coffre.css">
+<link rel="stylesheet" href="s/boitier.css">
+<link rel="stylesheet" href="s/jeu.css">
+<link rel="stylesheet" href="s/pc.css">
+<script type="module" src="s/pc.js"></script>
+</head>
+<body>
+<header class="scene" id="scene">
+  <h1>Sabi Pass Pass</h1>
+  <nav>
+    <button class="outil" id="b-menu" popovertarget="menu" aria-label="Menu" title="Menu"></button>
+  </nav>
+</header>
+<div id="menu" class="lignes" popover aria-label="Menu">
+  <button class="ligne" id="b-qr" data-ic="telephone"><b>Téléphones</b><small></small></button>
+  <button class="ligne l-boite" id="b-boite" data-ic="boite"><b>Boîte à médias</b><small></small></button>
+  <button class="ligne l-direct" id="b-direct" data-ic="eclair"><b>Passer en direct</b><small></small></button>
+  <button class="ligne l-dossier" id="b-dossier" data-ic="dossier"><b>Fichiers reçus</b><small>Le dossier sur ce PC</small></button>
+  <hr>
+  <button class="ligne l-doux" id="b-reglages" data-ic="reglages"><b>Réglages</b><small></small></button>
+  <button class="ligne l-doux" id="b-vider" data-ic="gomme"><b>Effacer la conversation</b><small></small></button>
+</div>
+
+<main id="zone">
+  <ol class="fil" id="fil" aria-label="Conversation"></ol>
+  <section class="carte accueil" id="accueil" hidden>
+    <div class="qr" id="accueil-qr" role="img" aria-label="QR code à scanner avec l'iPhone"></div>
+    <div>
+      <h2>Fais entrer un iPhone</h2>
+      <p>Scanne ce code avec son appareil photo. Il suffit d'être sur le même Wi-Fi, ou que l'iPhone partage sa connexion avec ce PC.</p>
+      <button class="lien" id="accueil-direct">Aucun réseau commun ? Passer en direct</button>
+    </div>
+  </section>
+  <section class="vide" id="vide" hidden>
+    <h2>À toi de lancer</h2>
+    <p>Glisse des fichiers ici, colle une capture avec Ctrl+V, ou écris un mot.</p>
+  </section>
+  <section class="carte carte-boite" id="carte-boite" aria-label="Boîte à médias" hidden></section>
+  <section class="carte" id="conseil" hidden>
+    <p>Le Wi-Fi de la box est lent ici. En direct, le PC et l'iPhone se parlent sans passer par elle, et c'est beaucoup plus rapide.</p>
+    <div class="rang">
+      <button class="bouton fort" id="conseil-oui">Passer en direct</button>
+      <button class="bouton doux" id="conseil-non">Plus tard</button>
+    </div>
+  </section>
+</main>
+
+<form id="saisie">
+  <div id="pour" role="group" aria-label="Destinataires" hidden></div>
+  <div id="barre">
+    <button type="button" class="joindre" id="joindre" aria-label="Choisir des fichiers" title="Choisir des fichiers"></button>
+    <textarea id="texte" rows="1" placeholder="Écris, colle un lien ou une capture" aria-label="Message"></textarea>
+    <button class="lancer" id="envoyer" aria-label="Envoyer" title="Envoyer"></button>
+  </div>
+  <input type="file" id="champ" multiple hidden>
+</form>
+
+<aside id="suivi" aria-label="Guide ouvert sur l'iPhone" hidden></aside>
+
+<div id="depot" aria-hidden="true"></div>
+
+<dialog id="boite" aria-labelledby="boite-titre"></dialog>
+<section id="mur" aria-label="Grand écran de la boîte à médias" hidden></section>
+
+<dialog id="direct" aria-labelledby="direct-titre">
+  <button class="fermer" data-fermer aria-label="Fermer"></button>
+  <div id="direct-corps"></div>
+</dialog>
+
+<dialog id="qr" aria-labelledby="qr-titre">
+  <button class="fermer" data-fermer aria-label="Fermer"></button>
+  <h2 id="qr-titre">Téléphones</h2>
+  <ul id="appareils" aria-label="Téléphones acceptés" hidden></ul>
+  <div class="ajout">
+    <div class="qr" id="qr-image" role="img" aria-label="QR code à scanner avec le téléphone"></div>
+    <div>
+      <h3>En ajouter un</h3>
+      <p>Scanne ce code avec son appareil photo. Il frappe à la porte, et tu décides ici de le laisser entrer. Chacun ne voit que ce que tu lui passes.</p>
+      <button class="lien" id="code-changer">Changer le code</button>
+    </div>
+  </div>
+  <p id="code-dit" role="status"></p>
+</dialog>
+
+<section id="porte" role="alertdialog" aria-labelledby="porte-titre" aria-describedby="porte-texte" hidden>
+  <span id="porte-signe" aria-hidden="true"></span>
+  <h2 id="porte-titre"></h2>
+  <p id="porte-texte"></p>
+  <div class="rang"><button class="bouton fort" id="porte-oui">Laisser entrer</button><button class="bouton doux" id="porte-non">Non</button></div>
+</section>
+
+<dialog id="reglages" aria-labelledby="reglages-titre">
+  <button class="fermer" data-fermer aria-label="Fermer"></button>
+  <h2 id="reglages-titre">Réglages</h2>
+  <p id="bilan"></p>
+  <div class="defile">
+    <label class="choix-ligne"><b>Me prévenir</b><small>Une notification Windows quand quelque chose arrive et que cette fenêtre est derrière les autres.</small><input type="checkbox" id="r-prevenir"></label>
+    <label class="choix-ligne"><b>Petits sons</b><small>Quand un fichier arrive, et pendant le jeu.</small><input type="checkbox" id="r-sons"></label>
+    <label class="choix-ligne"><b>Photos HEIC en JPG</b><small>Converties dès l'arrivée, pour s'ouvrir partout. Les originaux restent dans un dossier à part.</small><input type="checkbox" id="r-jpg"></label>
+    <div class="choix-ligne" role="group" aria-labelledby="r-ranger"><b id="r-ranger">Ranger les fichiers reçus</b>
+      <div class="onglets" id="r-rangement"><button type="button" data-r="">Ensemble</button><button type="button" data-r="jour">Par jour</button><button type="button" data-r="appareil">Par iPhone</button></div></div>
+    <label class="choix-ligne"><b>Toujours prêt</b><small>Démarre avec Windows et reste près de l'heure, fenêtre fermée. Il le faut pour la copie du soir et l'envoi automatique.</small><input type="checkbox" id="r-fond"></label>
+    <div class="choix-ligne" id="r-exports" role="group" aria-labelledby="r-exports-nom"><b id="r-exports-nom">Envoi automatique</b><small role="status"></small><div id="exports"></div></div>
+    <div class="choix-ligne" id="r-soirs"><b>Copie du soir</b><small></small></div>
+    <details class="carnet"><summary>Surprises cachées <span id="surprises-compte"></span></summary><ul id="surprises"></ul></details>
+  </div>
+</dialog>
+
+<dialog id="vider" aria-labelledby="vider-titre">
+  <h2 id="vider-titre">Effacer la conversation ?</h2>
+  <p>Les fichiers déjà reçus restent dans Téléchargements, dossier iPhone. Ce qui n'est pas encore arrivé sur un iPhone ne partira plus.</p>
+  <div class="rang">
+    <button class="bouton fort" id="vider-oui">Effacer la conversation</button>
+    <button class="bouton doux" data-fermer>Garder</button>
+  </div>
+</dialog>
+
+<p id="alerte" role="alert" hidden></p>
+</body>
+</html>

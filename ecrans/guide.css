@@ -1,0 +1,145 @@
+/* L'accompagnement pas à pas : l'iPhone dessiné, partagé par la page de l'iPhone et la fenêtre du PC. */
+
+.dessin { --i-fond: light-dark(#f2f2f7, #000); --i-carte: light-dark(#fff, #1c1c1e); --i-texte: light-dark(#000, #fff); --i-gris: light-dark(#6c6c72, #a1a1a8); --i-trait: light-dark(#e3e3e8, #323236); --i-bleu: light-dark(#0b6cf0, #4a9dff);
+  display: grid; justify-items: center; font-family: -apple-system, "SF Pro Text", var(--corps); font-size: 14px; line-height: 1.25; color: var(--i-texte); user-select: none; -webkit-user-select: none; padding: 4px 0 2px; }
+.tel { width: 268px; height: 246px; border: 7px solid light-dark(#17143a, #47427c); border-bottom: 0; border-radius: 40px 40px 0 0; overflow: hidden; background: var(--i-fond); -webkit-mask: linear-gradient(#000 82%, transparent); mask: linear-gradient(#000 82%, transparent); }
+.tel.bas { border-bottom: 7px solid light-dark(#17143a, #47427c); border-top: 0; border-radius: 0 0 40px 40px; -webkit-mask: linear-gradient(transparent, #000 18%); mask: linear-gradient(transparent, #000 18%); }
+.tel-ecran { position: relative; height: 100%; padding: 32px 12px 0; display: flex; flex-direction: column; gap: 10px; }
+.ilot { position: absolute; top: 8px; left: 50%; width: 66px; height: 18px; margin-left: -33px; border-radius: 999px; background: light-dark(#17143a, #000); }
+.bas .ilot { display: none; }
+@media (max-height: 720px) { .tel { height: 222px; } }
+.dessin .app-ic { width: 26px; height: 26px; border-radius: 6.5px; flex: none; display: block; }
+.dessin svg.ic { width: 21px; height: 21px; }
+
+.i-barre { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; min-height: 28px; font-size: 13.5px; }
+.i-barre b { font-weight: 650; max-width: 132px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.i-barre b.ici { overflow: visible; max-width: none; }
+.i-barre > span { color: var(--i-bleu); justify-self: start; }
+.i-barre > span:last-child { justify-self: end; font-weight: 600; }
+.i-grand { font-size: 23px; font-weight: 750; letter-spacing: -.01em; }
+.i-groupe, .i-action { background: var(--i-carte); border-radius: 15px; overflow: clip; overflow-clip-margin: 24px; }
+.i-ligne { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 12px; }
+.i-ligne + .i-ligne, .i-phrase + .i-ligne { box-shadow: inset 0 1px var(--i-trait); }
+.i-nom { flex: 1; min-width: 0; }
+.i-nom small { display: block; font-size: 11.5px; color: var(--i-gris); }
+.i-rouge small { color: light-dark(#d70015, #ff6961); font-weight: 600; }
+.i-bleu .i-nom { color: var(--i-bleu); }
+.i-ligne em { font-style: normal; color: var(--i-gris); }
+.i-ligne.ici em { color: var(--i-bleu); font-weight: 600; }
+.i-suite { width: 7px; height: 7px; border: solid var(--i-gris); border-width: 1.8px 1.8px 0 0; rotate: 45deg; opacity: .7; flex: none; margin-right: 2px; }
+.i-legende { font-size: 11.5px; color: var(--i-gris); padding: 0 12px; margin-bottom: -4px; }
+.i-inter { position: relative; width: 42px; height: 25px; border-radius: 999px; background: light-dark(#e4e4e9, #39393d); flex: none; }
+.i-inter::after { content: ""; position: absolute; left: 2px; top: 2px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.i-inter.on, .i-inter.allume { background: #34c759; }
+.i-inter.on::after, .i-inter.allume::after { translate: 17px 0; }
+
+/* Ce qu'il faut toucher : la balle s'y pose et appuie. */
+.ici { position: relative; z-index: 1; border-radius: 10px; box-shadow: 0 0 0 2.5px #f5ae12, 0 0 0 7px rgb(255 201 60 / .32) !important; }
+.i-ligne.ici { border-radius: 14px; }
+.doigt { position: absolute; right: 14px; bottom: -13px; width: 27px; height: 27px; border-radius: 50%; background: radial-gradient(circle at 34% 26%, #fff3c4, #ffcd45 42%, #f0a10c); box-shadow: 0 5px 12px -3px rgb(120 75 0 / .6); animation: appuyer 2.2s var(--sortie) infinite; }
+.doigt::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #f5ae12; animation: onder 2.2s ease-out infinite; }
+.i-barre .doigt, .i-safari .doigt, .i-jeton .doigt, .i-copie .doigt, .i-bulle .doigt { right: calc(50% - 13px); bottom: -25px; }
+.i-demande .doigt { right: 2px; bottom: -17px; }
+@keyframes appuyer { 0%, 12% { translate: 10px 20px; opacity: 0; } 30%, 38% { translate: 0 0; scale: 1; opacity: 1; } 46% { scale: .78; } 56%, 84% { translate: 0 0; scale: 1; opacity: 1; } 100% { translate: 4px 10px; opacity: 0; } }
+@keyframes onder { 0%, 46% { scale: .8; opacity: 0; } 47% { opacity: .9; } 78%, 100% { scale: 2.1; opacity: 0; } }
+
+/* Deux vues qui se suivent */
+.guide-film { display: grid; justify-items: center; }
+.guide-film > .tel { grid-area: 1 / 1; animation: vue-1 6.6s infinite; }
+.guide-film > .tel + .tel { animation-name: vue-2; }
+@keyframes vue-1 { 0%, 46% { opacity: 1; visibility: visible; } 50%, 96% { opacity: 0; visibility: hidden; } 100% { opacity: 1; visibility: visible; } }
+@keyframes vue-2 { 0%, 46% { opacity: 0; visibility: hidden; } 50%, 96% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: no-preference) {
+  .i-inter.allume { animation: i-fond-on 2.2s infinite; }
+  .i-inter.allume::after { animation: i-pouce-on 2.2s infinite; }
+  .i-inter.eteint { animation: i-fond-on 2.2s infinite reverse; }
+  .i-inter.eteint::after { animation: i-pouce-off 2.2s infinite; }
+}
+@keyframes i-fond-on { 0%, 46% { background: light-dark(#e4e4e9, #39393d); } 54%, 100% { background: #34c759; } }
+@keyframes i-pouce-on { 0%, 46% { translate: 0 0; } 54%, 100% { translate: 17px 0; } }
+@keyframes i-pouce-off { 0%, 46% { translate: 17px 0; } 54%, 100% { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .guide-film { grid-auto-flow: column; gap: 8px; }
+  .guide-film > .tel { grid-area: auto; zoom: .58; }
+}
+
+.i-accueil { margin: -32px -12px 0; padding: 44px 14px 0; flex: 1; background: linear-gradient(160deg, #3b3a86, #7a4a8c 60%, #d3785f); color: #fff; }
+.i-grille { display: grid; grid-template-columns: repeat(4, 1fr); gap: 13px 4px; }
+.i-grille > div { display: grid; justify-items: center; gap: 4px; padding: 4px 0; }
+.i-grille small { font-size: 9.5px; text-align: center; line-height: 1.15; }
+.i-grille .app-ic { width: 42px; height: 42px; border-radius: 10.5px; }
+.i-grille .doigt { right: calc(50% - 33px); bottom: 24px; }
+.i-page { display: grid; gap: 9px; padding: 8px 4px; flex: 1; align-content: start; }
+.i-page i { height: 34px; width: 62%; border-radius: 13px; background: var(--i-trait); }
+.i-page i:nth-child(2) { justify-self: end; width: 48%; background: #4a45d6; opacity: .55; }
+.i-safari { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 9px 12px; border-radius: 999px; background: var(--i-carte); box-shadow: 0 6px 18px -8px rgb(0 0 0 / .35); }
+.i-safari .ici { display: grid; padding: 4px; }
+.i-safari .doigt { bottom: 15px; right: -10px; }
+.i-adresse { flex: 1; text-align: center; padding: 6px; border-radius: 999px; background: var(--i-fond); font-size: 13px; }
+.i-voile { position: absolute; inset: 0; background: rgb(0 0 0 / .3); display: grid; place-items: center; padding: 26px 22px 0; }
+.i-demande { width: 100%; padding: 15px; border-radius: 22px; background: var(--i-carte); font-size: 13px; }
+.dessin .i-demande p { color: var(--i-gris); font-size: 12px; margin: 5px 0 0; line-height: 1.3; }
+.i-demande div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.i-demande div span { flex: 1 1 40%; text-align: center; padding: 8px 4px; border-radius: 999px; background: var(--i-fond); font-weight: 600; color: var(--i-bleu); }
+.i-code { display: flex; justify-content: center; gap: 15px; margin-top: 34px; }
+.i-code i { width: 13px; height: 13px; border-radius: 50%; border: 1.7px solid var(--i-texte); }
+.i-code i:nth-child(-n+4) { background: var(--i-texte); }
+.i-copie { display: grid; gap: 10px; justify-items: start; padding: 12px; border-radius: 16px; background: var(--i-carte); position: absolute; left: 12px; right: 12px; top: 74px; box-shadow: 0 10px 26px -12px rgb(0 0 0 / .4); }
+.i-copie .ici { padding: 7px 18px; border-radius: 999px; background: #ffcd45; color: #2b1c00; font-weight: 650; }
+.i-tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.i-tuiles i { height: 66px; border-radius: 16px; background: linear-gradient(#ff7a8f, #f0506b); }
+.i-tuiles i + i { background: linear-gradient(#59c8f5, #2e9fdc); }
+.i-cherche { padding: 9px 13px; border-radius: 999px; background: var(--i-carte); }
+.i-cherche::after { content: ""; display: inline-block; width: 2px; height: 14px; margin-left: 2px; background: var(--i-bleu); vertical-align: -2px; }
+.i-phrase { display: flex; align-items: center; gap: 9px; padding: 11px 12px; line-height: 1.6; flex: 1; }
+.i-jeton { display: inline-block; padding: 0 8px; border-radius: 7px; background: light-dark(#ddeaff, #17345c); color: var(--i-bleu); }
+.i-plus { display: flex; align-items: center; padding-right: 13px; border-radius: 14px; }
+.i-bulle { justify-self: center; align-self: center; margin-bottom: 12px; }
+.i-bulle .ici { display: block; padding: 7px 16px; border-radius: 12px; background: var(--i-carte); font-weight: 600; }
+.i-bulle .doigt { bottom: -16px; }
+.i-champ { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; box-shadow: inset 0 1px var(--i-trait); }
+
+/* L'étape */
+.etape { animation: glisser .34s var(--sortie); }
+@keyframes glisser { from { opacity: 0; translate: calc(var(--sens, 0) * 46px) 0; } }
+.etape h3 { font: 650 22px/1.2 var(--titre); letter-spacing: -.01em; margin-top: 16px; text-wrap: balance; outline: none; }
+.etape p { margin-top: 8px; font-size: 16.5px; line-height: 1.45; color: var(--texte-2); text-wrap: pretty; }
+.etape strong { font-weight: 650; color: var(--texte); }
+.gestes { display: grid; gap: 10px; margin-top: 14px; justify-items: start; }
+.gestes .bouton { text-decoration: none; min-height: 48px; font-size: 16px; }
+.gestes a.doux { color: var(--texte); }
+.gestes p { margin: 0; font-size: 15px; }
+.coup-de-main { margin-top: 14px; border-radius: 15px; background: var(--creux); }
+.coup-de-main summary { padding: 11px 15px; font-weight: 600; font-size: 15px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.coup-de-main summary::-webkit-details-marker { display: none; }
+.coup-de-main summary::after { content: ""; width: 8px; height: 8px; border: solid var(--texte-2); border-width: 0 2px 2px 0; rotate: 45deg; margin-right: 4px; transition: rotate .2s; }
+.coup-de-main[open] summary::after { rotate: 225deg; }
+.coup-de-main p { margin: 0; padding: 0 15px 13px; font-size: 15px; }
+.points { display: flex; gap: 4px; }
+.points i { flex: 1; height: 4px; border-radius: 9px; background: var(--trait); transition: background .3s; }
+.points .fait { background: color-mix(in oklab, #f0a10c 55%, var(--trait)); }
+.points .la { background: #f0a10c; }
+
+/* La copie du soir */
+.i-image { width: 268px; height: 178px; object-fit: cover; border-radius: 26px; }
+.i-onglets { display: flex; justify-content: space-between; margin: auto 0 12px; padding: 7px 8px; border-radius: 999px; background: var(--i-carte); font-size: 11px; color: var(--i-gris); }
+.i-onglets span { padding: 5px 7px; }
+.i-onglets .ici { color: var(--i-bleu); font-weight: 600; }
+.i-onglets .doigt { right: calc(50% - 13px); bottom: 20px; }
+.i-pas { flex: none; font-size: 13px; }
+.i-pas .i-phrase { padding: 7px 10px; line-height: 1.5; }
+.i-dedans { margin-left: 16px; }
+.i-dedans .i-pas, .i-dedans .i-action { border-radius: 13px; }
+.i-filtre { padding: 3px 12px 11px; line-height: 1.75; }
+.i-lecture { display: grid; justify-items: center; margin: auto 0 12px; }
+.i-lecture .ici { width: 44px; height: 32px; display: grid; place-items: center; border-radius: 999px; background: var(--i-carte); color: var(--i-bleu); font-size: 17px; }
+.i-lecture .doigt { right: -20px; bottom: 6px; }
+.parties .attend { opacity: .62; }
+
+/* Un téléphone Android : les coins plus carrés et l'appareil photo rond */
+.android { border-radius: 30px 30px 0 0; border-width: 5px; border-bottom: 0; }
+.android .ilot { width: 13px; height: 13px; margin-left: -6.5px; }
+.i-chrome { display: flex; align-items: center; gap: 8px; }
+.i-chrome .i-adresse { background: var(--i-carte); text-align: left; padding: 8px 14px; }
+.i-chrome > span:last-child { width: 28px; height: 28px; display: grid; place-items: center; font-size: 19px; font-weight: 700; }
+.i-chrome .doigt { right: 1px; bottom: -26px; }

@@ -1,0 +1,37 @@
+/* Le lecteur de code */
+.scan { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: hidden; background: linear-gradient(#0f0d26, #2a2668); color: #fff; }
+.scan[open] { display: block; animation: scan-entrer .32s var(--sortie); }
+.scan::backdrop { background: #0f0d26; }
+@keyframes scan-entrer { from { opacity: 0; } }
+.scan > video, .scan > svg:not(.ic) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scan > video { object-fit: cover; opacity: 0; transition: opacity .5s; }
+.scan.filme > video { opacity: 1; }
+.scan .voile { fill: rgb(15 13 38 / .66); }
+.scan:not(.filme) .voile { fill: none; }
+.scan .coins { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; transition: stroke .25s; }
+.scan .bille circle { fill: var(--balle); filter: drop-shadow(0 0 7px rgb(255 201 60 / .85)); }
+.scan .bille .reflet { fill: #fff6d2; filter: none; }
+.scan .devant { z-index: 2; pointer-events: none; }
+.scan .devant .app { cursor: default; }
+.scan > .croix { position: absolute; z-index: 3; right: 10px; top: calc(env(safe-area-inset-top) + 8px); width: 46px; height: 46px; color: #fff; background: rgb(15 13 38 / .5); }
+.scan > .croix .ic { width: 20px; height: 20px; }
+.scan-dit { position: absolute; z-index: 2; top: calc(var(--bas) + 26px); left: 26px; right: 26px; text-align: center; }
+.scan h2 { font-size: 26px; outline: none; text-wrap: balance; }
+.scan-dit p { max-width: 32ch; margin: 7px auto 0; font-size: 16.5px; line-height: 1.42; color: #dcd9f7; text-wrap: balance; }
+.scan.filme .scan-dit { text-shadow: 0 1px 12px rgb(15 13 38 / .8); }
+.scan-bas { position: absolute; z-index: 2; left: 26px; right: 26px; bottom: calc(env(safe-area-inset-bottom) + 24px); display: none; justify-content: center; }
+.scan.photographe .scan-bas { display: flex; }
+.scan-bas input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.scan-bas .bouton { min-height: 54px; padding: 0 28px; font-size: 17px; cursor: pointer; }
+.scan-bas input:focus-visible + .bouton { outline: 3px solid #fff; outline-offset: 3px; }
+.scan.refuse .coins { stroke: #ff9d92; }
+.scan.refuse > svg:not(.devant) { animation: scan-non .42s; }
+@keyframes scan-non { 20% { translate: -9px; } 45% { translate: 8px; } 70% { translate: -5px; } }
+.scan.trouve .coins { stroke: var(--balle); }
+/* Trouvé : la balle grossit depuis le milieu du code et remplit l'écran. */
+.scan::after { content: ""; position: absolute; inset: 0; z-index: 1; background: radial-gradient(circle at var(--cx, 50%) var(--cy, 50%), #fff0b8, #ffcf4d 38%, #f7ae1d); clip-path: circle(0 at var(--cx, 50%) var(--cy, 50%)); }
+.scan.plein::after { clip-path: circle(150% at var(--cx) var(--cy)); transition: clip-path .62s cubic-bezier(.5, 0, .2, 1); }
+.scan.plein h2, .scan.plein .scan-dit p { color: #2b1c00; text-shadow: none; transition: color .3s .12s; }
+.scan.trouve > .croix, .scan.trouve .scan-bas { visibility: hidden; }
+@media (max-height: 620px) { .scan h2 { font-size: 22px; } .scan-dit { top: calc(var(--bas) + 14px); } .scan-dit p { font-size: 15.5px; } .scan-bas { bottom: calc(env(safe-area-inset-bottom) + 14px); } }
+@media (prefers-reduced-motion: reduce) { .scan.plein::after { transition: none; } .scan.refuse > svg { animation: none; } }

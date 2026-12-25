@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0f0d26">
+<meta name="format-detection" content="telephone=no">
+<title>Sabi Pass Pass</title>
+<link rel="apple-touch-icon" href="s/icone-180.png">
+<link rel="icon" href="s/icone-180.png">
+<link rel="stylesheet" href="s/commun.css">
+<link rel="stylesheet" href="s/guide.css">
+<link rel="stylesheet" href="s/boitier.css">
+<link rel="stylesheet" href="s/scanneur.css">
+<link rel="stylesheet" href="s/iphone.css">
+<script type="module" src="s/iphone.js"></script>
+</head>
+<body>
+<header class="scene" id="scene">
+  <button class="coin" id="b-nom" aria-label="Menu"></button>
+</header>
+<main id="zone">
+  <ol class="fil" id="fil" aria-label="Conversation avec le PC"></ol>
+  <section class="vide" id="vide" hidden>
+    <h1>À toi de lancer</h1>
+    <p>Envoie des photos ou des fichiers au PC. Ceux du PC arrivent ici tout seuls.</p>
+    <button class="bouton fort" id="vide-choisir">Choisir des photos ou des fichiers</button>
+  </section>
+  <section class="carte carte-boite" id="carte-boite" aria-label="Boîte à médias" hidden></section>
+  <section class="idee" id="carte-soir" hidden>
+    <img src="s/soir.webp" alt="">
+    <h2 id="soir-titre"></h2>
+    <p id="soir-texte"></p>
+    <button class="lien" id="soir-oui"></button>
+    <button class="croix" id="soir-non"></button>
+  </section>
+  <section class="idee" id="carte-installer" hidden>
+    <h2 id="installer-titre">Va plus vite avec ton iPhone</h2>
+    <p id="installer-texte">Range tes photos sans ouvrir cette page, envoie depuis WhatsApp.</p>
+    <button class="lien" id="carte-oui">Montre-moi</button>
+    <button class="croix" id="carte-non" aria-label="Plus tard"></button>
+  </section>
+  <section class="idee" id="carte-perdu" hidden>
+    <h2>Je ne trouve plus ton PC</h2>
+    <p>Sabi Pass Pass est ouvert dessus, sur le même Wi‑Fi ? Son adresse a peut‑être changé.</p>
+    <button class="lien" id="perdu-scanner">Scanner son code</button>
+  </section>
+  <section class="carte" id="hors-safari" hidden>
+    <p>Pour enregistrer ou partager des fichiers, ouvre cette page dans Safari plutôt que depuis l'écran d'accueil.</p>
+  </section>
+</main>
+<form id="saisie">
+  <button type="button" class="joindre" id="joindre" aria-label="Choisir des photos ou des fichiers"></button>
+  <textarea id="texte" rows="1" placeholder="Message" aria-label="Message pour le PC"></textarea>
+  <button class="lancer" id="envoyer" aria-label="Envoyer le message"></button>
+  <input type="file" id="champ" multiple hidden>
+</form>
+<dialog id="renommer" class="feuille" aria-labelledby="renommer-titre">
+  <div class="tete-feuille"><h2 id="renommer-titre" tabindex="-1" autofocus>Menu</h2><button type="button" class="croix" id="renommer-non" aria-label="Fermer"></button></div>
+  <div class="lignes">
+    <button type="button" class="ligne l-boite" id="b-boite" data-ic="boite"><b>Boîte à médias</b><small></small></button>
+    <button type="button" class="ligne l-guide" id="ouvrir-guide" data-ic="outils"><b id="guide-nom">Prépare ton iPhone</b><small id="guide-quoi">Recevoir et envoyer sans ouvrir cette page.</small></button>
+    <button type="button" class="ligne l-direct" id="b-scan" data-ic="scanner"><b>Scanner un code</b><small>Un autre PC, ou la boîte à médias de quelqu'un.</small></button>
+    <button type="button" class="ligne" id="r-soir" data-ic="lune" hidden><b>Copie du soir</b><small></small></button>
+    <hr>
+    <details class="ligne l-doux" id="r-nom"><summary data-ic="crayon"><b>Ton nom sur le PC</b><small></small></summary>
+      <form id="renommer-form"><input id="nom" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Ton nom sur le PC"><button class="bouton fort">Garder</button></form></details>
+    <label class="ligne l-doux" data-ic="son"><b>Petits sons</b><small></small><input type="checkbox" class="inter" id="r-sons"></label>
+    <details class="ligne l-doux carnet"><summary data-ic="etoile"><b>Surprises cachées</b><small id="surprises-compte"></small></summary><ul id="surprises"></ul></details>
+  </div>
+</dialog>
+<dialog id="vue" aria-label="Aperçu">
+  <div id="bande"></div>
+  <div id="pied">
+    <p id="vue-aide"></p>
+    <div><button class="bouton" id="vue-fermer">Fermer</button><button class="bouton" id="vue-garder">Mettre dans Fichiers</button><button class="bouton" id="vue-partager" hidden>Partager</button><button class="bouton" id="vue-choisir" hidden></button></div>
+  </div>
+</dialog>
+<dialog id="boite" class="feuille" aria-labelledby="boite-titre"></dialog>
+<dialog id="guide" class="guide" aria-label="Guide d'installation"></dialog>
+<dialog id="scan" class="scan" aria-labelledby="scan-titre"></dialog>
+<section id="porte" aria-live="polite" hidden></section>
+<p id="alerte" role="alert" hidden></p>
+</body>
+</html>

@@ -1,0 +1,16 @@
+/* La boîte à médias : le personnage, et ce que partagent la page des invités et le grand écran. */
+.coffre { display: block; overflow: visible; }
+.c-corps, .c-couvercle, .c-visage { transition: transform .5s var(--ressort); }
+.c-corps { transform-origin: 0 0; }
+.c-yeux { transform-origin: 0 -47px; }
+.c-bouche { transform-origin: 0 -22px; }
+.c-couvercle { transform-origin: -70px -92px; }
+.c-lueur { opacity: 0; transition: opacity .4s; }
+.c-joue { fill: #ff7d52; opacity: .4; }
+.coffre.ouvert .c-couvercle { transform: translate(-6px, -22px) rotate(-26deg); }
+.coffre.ouvert .c-lueur { opacity: 1; }
+.coffre.ouvert .c-visage { transform: translateY(-4px); }
+.coffre.dort .c-oeil { transform: scaleY(.14); transform-box: fill-box; transform-origin: 50% 70%; }
+.coffre.dort .c-corps { animation: respirer 4.4s ease-in-out infinite; }
+@keyframes respirer { 50% { transform: scale(1.02, .97); } }
+.c-confetti { position: absolute; left: 0; top: 0; border-radius: 2px; pointer-events: none; z-index: 6; }
