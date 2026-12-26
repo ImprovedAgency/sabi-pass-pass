@@ -1,16 +1,27 @@
 // Petits sons fabriqués sur place, sans fichier. Éteints tant que la personne ne les allume pas.
 
-let sortie = null, allumes = false;
-try { allumes = localStorage.getItem("sons") === "1"; } catch { /* mémoire refusée */ }
+let sortie = null, bus = null, allumes = false, volume = .7;
+try { allumes = localStorage.getItem("sons") === "1"; volume = +(localStorage.getItem("volume") ?? .7); } catch { /* mémoire refusée */ }
 
 function ouvrir() {
-  sortie ??= new (window.AudioContext || window.webkitAudioContext)();
+  if (!sortie) {
+    sortie = new (window.AudioContext || window.webkitAudioContext)();
+    bus = sortie.createGain();
+    bus.gain.value = volume * 1.4;
+    bus.connect(sortie.destination);
+  }
   if (sortie.state === "suspended") sortie.resume().catch(() => {});
 }
 // Safari ne laisse sortir un son qu'après un premier geste.
 addEventListener("pointerdown", () => { if (allumes) ouvrir(); }, { passive: true });
 
 export const sonsAllumes = () => allumes;
+export const volumeSons = () => volume;
+export function reglerVolume(v) {
+  volume = Math.min(1, Math.max(0, v));
+  try { localStorage.setItem("volume", volume); } catch { /* idem */ }
+  if (allumes) { ouvrir(); bus.gain.value = volume * 1.4; son("rebond"); }
+}
 export function allumerSons(oui) {
   allumes = oui;
   try { localStorage.setItem("sons", oui ? "1" : "0"); } catch { /* idem */ }
@@ -25,7 +36,7 @@ function note(de, vers, debut, duree, { force = .14, type = "sine" } = {}) {
   g.gain.setValueAtTime(.0001, t);
   g.gain.exponentialRampToValueAtTime(force, t + .012);
   g.gain.exponentialRampToValueAtTime(.0001, t + duree);
-  o.connect(g).connect(sortie.destination);
+  o.connect(g).connect(bus);
   o.start(t);
   o.stop(t + duree + .02);
 }
@@ -40,16 +51,22 @@ function souffle(duree, de, vers, force) {
   filtre.frequency.setValueAtTime(de * 4, t);
   filtre.frequency.exponentialRampToValueAtTime(vers, t + duree);
   g.gain.value = force;
-  s.connect(filtre).connect(g).connect(sortie.destination);
+  s.connect(filtre).connect(g).connect(bus);
   s.start(t);
 }
 
 const SONS = {
   passe: () => { note(320, 760, 0, .13, { type: "triangle" }); },
-  rebond: () => { note(210, 120, 0, .11, { force: .2 }); },
+  rebond: k => { note(170 + 60 * k, 110, 0, .11, { force: .05 + .17 * k }); },
+  attrape: () => { note(240, 150, 0, .06, { force: .16 }); souffle(.05, 700, 300, .05); },
+  ouah: () => { note(420, 780, 0, .1, { type: "triangle", force: .07 }); note(780, 560, .1, .14, { type: "triangle", force: .06 }); },
+  hop: () => { note(260, 460, 0, .08, { force: .06 }); },
+  hic: () => { note(380, 980, 0, .05, { type: "triangle", force: .1 }); },
+  soupir: () => { souffle(.5, 420, 140, .07); },
+  non: () => { note(210, 170, 0, .1, { type: "triangle", force: .09 }); note(180, 130, .13, .14, { type: "triangle", force: .09 }); },
   gobe: () => { note(420, 160, 0, .09, { force: .07 }); },
   arrivee: () => { note(660, 660, 0, .16); note(990, 990, .11, .3); },
-  boing: () => { note(170, 520, 0, .12, { type: "triangle" }); note(520, 240, .1, .18, { type: "triangle", force: .09 }); },
+  boing: k => { note(170, 520, 0, .12, { type: "triangle", force: .03 + .11 * k }); note(520, 240, .1, .18, { type: "triangle", force: .02 + .07 * k }); },
   rire: () => { [0, .09, .18].forEach((d, i) => note(620 + i * 90, 900 + i * 90, d, .08, { force: .08 })); },
   chute: () => { note(700, 110, 0, .42, { type: "triangle", force: .1 }); },
   choc: () => { note(130, 50, 0, .16, { force: .3 }); },
@@ -66,9 +83,10 @@ const SONS = {
   fusee: () => { note(60, 420, 0, 1.3, { type: "sawtooth", force: .06 }); },
 };
 
-export function son(nom) {
+// k : la force, de 0 à 1, pour ceux qui en tiennent compte.
+export function son(nom, k = 1) {
   if (!allumes || !sortie || sortie.state !== "running") return;
-  SONS[nom]?.();
+  SONS[nom]?.(k);
 }
 
 // Le rythme de la disco : grosse caisse sur chaque temps, basse entre deux.

@@ -1,118 +1,75 @@
-// La balle. Elle roule, rebondit, s'écrase, s'enflamme avec la série, et elle a son petit caractère.
-// En vol, chaque passe a sa figure. Le numéro du coup vient du PC : les deux écrans jouent la même.
+// La balle. Elle n'a pas de trajectoire dessinée d'avance : elle a une vitesse, un effet, un poids, et les lois de physique.js.
+// Elle ne bouge jamais toute seule. Quelqu'un l'a lancée, tapée, portée, ou cognée, et ça se voit.
 
 import { svg } from "./commun.js";
-import { calme, hasard, borner } from "./personnage.js";
+import { Personnage, calme, borner, mettre } from "./personnage.js";
 import { son } from "./sons.js";
+import { BALLES, PAS, avancer, toucheCorps } from "./physique.js";
 
 export const RAYON = 11;
-const PESANTEUR = 1250;
-const { sin, cos, abs, hypot, PI, min, max, sign, exp } = Math;
+const { abs, hypot, PI, min, max, exp } = Math;
 const mel = (a, b, k) => a + (b - a) * k;
 const doux = k => k * k * (3 - 2 * k);
-// La couleur monte avec la série : dorée, orange, en feu, plasma, puis arc-en-ciel.
+
+// La couleur monte avec la série : la sienne, orange, en feu, plasma, puis arc-en-ciel.
 const CHALEURS = [
-  { de: 0, tons: ["#fff6cf", "#ffd047", "#e08a00"], trace: "#ffc93c" },
+  { de: 0 },
   { de: 4, tons: ["#fff0c2", "#ffab3a", "#dd5207"], trace: "#ff9a2e" },
   { de: 8, tons: ["#fff3b0", "#ff7a2e", "#c81e10"], trace: "#ff6426", flamme: ["#ffd23e", "#ff7a2e", "#ff3d1f"] },
   { de: 13, tons: ["#ffffff", "#7ad7ff", "#2b55ff"], trace: "#5cc4ff", flamme: ["#d6f4ff", "#62c8ff", "#5a6bff"] },
   { de: 19, tons: ["#ffffff", "#ff8ad8", "#7a4bff"], trace: "#ff7fd8", flamme: ["#ffd047", "#ff6fae", "#6bcaff", "#69e2b2"], arc: true },
 ];
-
-// ------------------------------------------------------------------ les figures
-// a, b : départ et arrivée. o : { sol, ciel, large, tete, sens }. Chaque figure rend [x, y, grossissement] pour k de 0 à 1.
-
-const cloche = (a, b, haut, k) => [mel(a.x, b.x, k), mel(a.y, b.y, k) - ((a.y + b.y) / 2 - haut) * 4 * k * (1 - k)];
-// Un bout de trajet entre deux hauteurs, en passant par un sommet : ce que fait une balle entre deux rebonds.
-const saut = (x1, y1, x2, y2, haut, k) => {
-  const u = Math.sqrt(max(1, y1 - haut)), v = Math.sqrt(max(1, y2 - haut)), s = u / (u + v), z = (k - s) / (k < s ? s : 1 - s);
-  return [mel(x1, x2, k), haut + (k < s ? y1 - haut : y2 - haut) * z * z];
+const chemin = (d, plus = {}) => svg("path", { d, ...plus });
+const penta = (x, y, r, a) => "M" + Array.from({ length: 5 }, (_, i) => { const t = a + i * 2 * PI / 5; return (x + Math.cos(t) * r).toFixed(1) + " " + (y + Math.sin(t) * r).toFixed(1); }).join("L") + "Z";
+// Quatre balles, quatre dessins. Leur façon de rebondir est dans physique.js.
+export const PEAUX = {
+  basket: { nom: "Basket", tons: ["#fff6cf", "#ffd047", "#e08a00"], trace: "#ffc93c", dessin: () => [chemin("M0 -10.6V10.6M-10.6 0H10.6M-7.8 -7.2Q-2.4 0 -7.8 7.2M7.8 -7.2Q2.4 0 7.8 7.2")] },
+  foot: { nom: "Foot", tons: ["#ffffff", "#f1effa", "#a7a2c9"], trace: "#dcd8ff", dessin: () => [chemin(penta(0, 0, 3.9, -PI / 2), { fill: "#2c2768" }), ...Array.from({ length: 5 }, (_, i) => { const t = -PI / 2 + i * 2 * PI / 5; return chemin(`M${Math.cos(t) * 3.9} ${Math.sin(t) * 3.9}L${Math.cos(t) * 7.4} ${Math.sin(t) * 7.4}` + penta(Math.cos(t) * 9.6, Math.sin(t) * 9.6, 2.9, t + PI), { fill: "#2c2768" }); })] },
+  plage: { nom: "Ballon de plage", tons: ["#ffffff", "#ffffff", "#cfd6ee"], trace: "#9fd8ff", dessin: () => [...["#ff5d7d", "#35a7ff", "#ffc93c"].map((c, i) => chemin("M0 0C3 -3.500 4.500 -7.200 3.200 -10.400A11 11 0 0 1 10.400 -3.200C7.200 -4.500 3.500 -3 0 0Z", { fill: c, stroke: "none", transform: `rotate(${i * 120})` })), svg("circle", { r: 1.900, fill: "#fff", stroke: "none" })] },
+  super: { nom: "Super balle", tons: ["#eafff2", "#4fe39a", "#0a8a63"], trace: "#7dffc0", dessin: () => [chemin("M-9.500 -5C-4 -8 -1 -2 3 -4S9 -7 10 -3M-10.500 1C-5 -2 -2 4 3 1.500S9 0 10.500 2.500M-7.500 7.500C-3 5 0 9.500 4 7.500", { stroke: "#fff", "stroke-opacity": .75, "stroke-width": 1.700, "stroke-linecap": "round" })] },
 };
-
-const FIGURES = {
-  cloche: { duree: .74, pos: (a, b, o, k) => cloche(a, b, o.ciel, k + .06 * sin(k * 2 * PI)) },
-  tendue: { duree: .44, nom: "Missile !", pos: (a, b, o, k) => cloche(a, b, min(a.y, b.y) - 26, k) },
-  rebond: { duree: .92, nom: "Rebond !", chocs: [.44, .78], pos: (a, b, o, k) => {
-    const x1 = mel(a.x, b.x, .46), x2 = mel(a.x, b.x, .82);
-    return k < .44 ? saut(a.x, a.y, x1, o.sol, o.ciel + 14, k / .44) : k < .78 ? saut(x1, o.sol, x2, o.sol, mel(o.ciel, o.sol, .3), (k - .44) / .34) : saut(x2, o.sol, b.x, b.y, b.y - 9, (k - .78) / .22);
-  } },
-  looping: { duree: 1.05, nom: "Looping !", pos: (a, b, o, k) => {
-    const r = min(46, (o.sol - o.ciel) / 2.5), au = q => cloche(a, b, o.ciel, q);
-    if (k < .3) return au(k / .3 * .5);
-    if (k > .7) return au(.5 + (k - .7) / .3 * .5);
-    const t = -PI / 2 + (k - .3) / .4 * 2 * PI, [x, y] = au(.5);
-    return [x + o.sens * cos(t) * r, y + r + sin(t) * r];
-  } },
-  vrille: { duree: .86, nom: "Vrille !", pos: (a, b, o, k) => {
-    const [x, y] = cloche(a, b, mel(o.ciel, min(a.y, b.y), .55), k), t = k * 6 * PI, f = sin(k * PI);
-    return [x + cos(t) * 9 * f, y + sin(t) * 25 * f, 1 + .34 * cos(t) * f];
-  } },
-  smash: { duree: 1.2, nom: "Smash !", brutal: true, pos: (a, b, o, k) => {
-    if (k < .28) { const q = k / .28; return [mel(a.x, mel(a.x, b.x, .5), q), mel(a.y, -60, 1 - (1 - q) * (1 - q)), 1 - .3 * q]; }
-    if (k < .66) return [b.x - o.sens * 70, -60, 1];
-    const q = ((k - .66) / .34) ** 2;
-    return [mel(b.x - o.sens * 96, b.x, q), mel(-60, o.sol, q), mel(1.9, 1.15, q)];
-  } },
-  boomerang: { duree: 1.05, nom: "Boomerang !", chocs: [], mur: .6, pos: (a, b, o, k) => {
-    const xm = o.sens > 0 ? o.large - RAYON : RAYON, ym = mel(o.ciel, o.sol, .22);
-    return k < .6 ? cloche(a, { x: xm, y: ym }, o.ciel - 6, k / .6) : saut(xm, ym, b.x, b.y, ym - 14, (k - .6) / .4);
-  } },
-  ralenti: { duree: 1.35, nom: "Au ralenti…", lent: [.24, .72], pos: (a, b, o, k) => {
-    const q = k < .24 ? mel(0, .4, doux(k / .24) * .35 + k / .24 * .65) : k < .72 ? mel(.4, .6, (k - .24) / .48) : mel(.6, 1, ((k - .72) / .28) ** 1.4), f = sin(borner((k - .2) / .56, 0, 1) * PI);
-    const [x, y] = cloche(a, b, o.ciel + 10, q);
-    return [x, y + 12 * f, 1 + 1.1 * f];
-  } },
-  portail: { duree: 1, nom: "Téléporté !", trou: [.34, .52], pos: (a, b, o, k) => {
-    const p = portes(a, b, o);
-    return k < .34 ? cloche(a, p[0], p[0].y - 20, k / .34) : k < .52 ? [p[k < .43 ? 0 : 1].x, p[k < .43 ? 0 : 1].y, 0] : saut(p[1].x, p[1].y, b.x, b.y, p[1].y - 6, (k - .52) / .48);
-  } },
-  clones: { duree: .95, nom: "Laquelle ?", doubles: 3, pos: (a, b, o, k) => cloche(a, b, mel(o.ciel, min(a.y, b.y), .4), k + .05 * sin(k * 2 * PI)) },
-  tete: { duree: 1.1, nom: "De la tête !", pos: (a, b, o, k) => k < .5 ? saut(a.x, a.y, o.tete.x, o.tete.y, o.ciel, k / .5) : saut(o.tete.x, o.tete.y, b.x, b.y, o.ciel, (k - .5) / .5) },
-};
-const portes = (a, b, o) => [{ x: mel(a.x, b.x, .3), y: mel(o.ciel, o.sol, .42) }, { x: mel(a.x, b.x, .74), y: mel(o.ciel, o.sol, .1) }];
-const FACILES = ["cloche", "rebond", "tendue", "vrille"], TOUTES = ["looping", "rebond", "boomerang", "vrille", "portail", "tendue", "clones", "ralenti", "smash"];
-
-// La figure d'une passe : simple au début, folle ensuite, et un smash tous les cinq échanges.
-export function figure({ serie = 1, coup = 0 }, tete) {
-  if (serie <= 1) return "cloche";
-  if (serie % 5 === 0) return "smash";
-  if (tete && coup % 3 === 0) return "tete";
-  const choix = serie < 4 ? FACILES : TOUTES;
-  return choix[coup % choix.length];
-}
-
-// ------------------------------------------------------------------ la balle
 
 export class Balle {
   constructor(scene, id) {
-    Object.assign(this, { scene, id, mode: "pose", x: 0, y: 0, vx: 0, vy: 0, rot: 0, ecrase: 0, vEcrase: 0, etire: 0, angle: 0, gros: 1, sillage: [], chaleur: -1, pesanteur: PESANTEUR });
-    this.prochaine = performance.now() + hasard(5000, 9000);
+    Object.assign(this, { scene, id, mode: "pose", x: 0, y: 0, vx: 0, vy: 0, w: 0, r: RAYON, reste: 0, rot: 0, ecrase: 0, vEcrase: 0, normale: -90, etire: 0, angle: 0, sillage: [], chaleur: -1, genre: "basket", matiere: BALLES.basket, main: null, porteur: null, pesanteur: 0, etat: { r: RAYON } });
     const g = (o, ...x) => svg("g", o, ...x), oeil = s => g({ transform: `translate(${s * 3.7} -.8)` }, g({ class: "b-oeil" }, svg("ellipse", { rx: 2.7, ry: 3.4, fill: "#fff" }), svg("circle", { class: "b-pupille", r: 1.5, fill: "#2b1c00" })));
     this.aura = svg("circle", { r: RAYON * 2.5, fill: `url(#aura${id})`, opacity: 0 });
-    this.coutures = g({ class: "b-coutures" }, svg("path", { d: "M0 -10.6V10.6M-10.6 0H10.6M-7.8 -7.2Q-2.4 0 -7.8 7.2M7.8 -7.2Q2.4 0 7.8 7.2" }));
+    this.coutures = g({ class: "b-coutures" });
     this.yeux = g({ class: "b-yeux" }, oeil(-1), oeil(1));
-    this.corps = g({}, svg("circle", { r: RAYON, fill: `url(#${id})` }), this.coutures, svg("ellipse", { cx: -3.8, cy: -4.9, rx: 3.1, ry: 2, fill: "#fff", opacity: .8, transform: "rotate(-36 -3.8 -4.9)" }), this.yeux);
+    this.corps = g({}, svg("circle", { r: RAYON, fill: `url(#${id})` }), this.coutures, svg("circle", { r: RAYON, fill: `url(#rond${id})` }), svg("ellipse", { cx: -3.8, cy: -4.9, rx: 3.1, ry: 2, fill: "#fff", opacity: .8, transform: "rotate(-36 -3.8 -4.9)" }), this.yeux);
     this.prise = svg("circle", { r: 24, fill: "transparent" });
     this.g = g({ class: "balle" }, this.aura, this.corps, this.prise);
     this.trace = g({ class: "b-trace" }, svg("path", { opacity: .34 }), svg("path", { opacity: .5 }));
     this.ombre = svg("ellipse", { rx: 10, ry: 2.6, fill: "#000", opacity: .38 });
-    this.chauffer(0);
+    this.dit = (...x) => this.toucher(...x);
+    this.habiller("basket");
   }
   static defs(id) {
     const arret = (o, c, a = 1) => svg("stop", { offset: o, style: `stop-color:${c};stop-opacity:${a}` });
     return [svg("radialGradient", { id, cx: .36, cy: .3, r: .78 }, arret(0, "var(--b1)"), arret(.38, "var(--b2)"), arret(1, "var(--b3)")),
+      svg("radialGradient", { id: "rond" + id, cx: .36, cy: .3, r: .78 }, arret(.45, "#1a0f3a", 0), arret(1, "#1a0f3a", .34)), // l'ombre reste en bas quand elle tourne
       svg("radialGradient", { id: "aura" + id }, arret(.25, "var(--b4)", .55), arret(1, "var(--b4)", 0))];
   }
   get sol() { return this.scene.y - RAYON + 1; }
   get large() { return this.scene.hote.clientWidth; }
-  get maison() { return this.scene.placeBalle(this.scene.balle.chez)[0]; }
   get bouge() { return this.mode !== "pose" || abs(this.ecrase) > .004 || abs(this.vEcrase) > .03 || this.sillage.length > 0; }
+  get auSol() { return this.y > this.sol - 3; }
+  get vitesse() { return hypot(this.vx, this.vy); }
+  monde(corps = false) { return { sol: this.sol, gauche: RAYON, droite: this.large - RAYON, corps: corps ? this.scene.corps() : [] }; }
 
+  habiller(genre) {
+    if (!PEAUX[genre]) genre = "basket";
+    this.genre = genre;
+    this.matiere = BALLES[genre];
+    this.coutures.replaceChildren(...PEAUX[genre].dessin());
+    this.chaleur = -1;
+    this.chauffer(0);
+  }
   chauffer(serie) {
     const n = CHALEURS.findLastIndex(c => serie >= c.de);
     if (n === this.chaleur) return;
     this.chaleur = n;
-    const c = CHALEURS[n], s = this.scene.dessin?.style;
+    const c = n ? CHALEURS[n] : PEAUX[this.genre], s = this.scene.dessin?.style;
     this.scene.dessin?.classList.toggle("arc", !!c.arc);
     c.tons.forEach((t, i) => s?.setProperty("--b" + (i + 1), t));
     s?.setProperty("--b4", c.trace);
@@ -125,142 +82,142 @@ export class Balle {
   }
   cligner() { this.g.classList.add("cligne"); setTimeout(() => this.g.classList.remove("cligne"), 110); }
 
-  // ---------------------------------------------------------- où elle est
+  // ---------------------------------------------------------- ce qui lui arrive
 
-  poser(x = this.maison, y = this.sol) {
-    Object.assign(this, { mode: "pose", x, y, vx: 0, vy: 0, etire: 0, gros: 1, pesanteur: PESANTEUR, vol: null });
+  poser(x = this.x, y = this.sol) {
+    Object.assign(this, { mode: "pose", x, y, vx: 0, vy: 0, w: 0, reste: 0, etire: 0, vol: null, porteur: null, main: null });
     this.sillage = [];
     this.peindre();
   }
-  // Laissée à elle-même : elle tombe, rebondit, puis rentre chez elle.
-  lacher(vx = 0, vy = 0) {
-    if (calme.matches) return this.poser();
-    Object.assign(this, { mode: "libre", vx, vy, tranquille: 0, tetes: 0, etire: 0, gros: 1, vol: null, rentre: false });
+  // Laissée à elle-même, avec l'élan qu'elle a.
+  lacher(vx = 0, vy = 0, w = this.w) {
+    if (calme.matches) return this.poser(this.scene.placeBalle(this.scene.balle.chez)[0]);
+    Object.assign(this, { mode: "libre", vx, vy, w, reste: 0, fait: 0, vol: null, porteur: null, main: null });
     this.scene.tourner();
   }
-  sauter(v = 230) { if (this.mode === "pose") this.lacher(0, -v); }
+  // Dans la main de quelqu'un. ou : [x, y] dans le repère du porteur, y vers le haut.
+  porter(a, ou) { Object.assign(this, { mode: "tenue", vol: null, main: null, porteur: { a, x: ou[0], y: ou[1] } }); this.scene.tourner(); }
+  // Au bout du doigt, ou de la souris : elle suit avec un peu de retard, comme un vrai poids.
+  tenir(x, y) { this.main = { x, y }; if (this.mode !== "main") Object.assign(this, { mode: "main", vol: null, porteur: null }); this.scene.tourner(); }
 
-  lancer(nom, a, b, facteur, fini) {
-    const s = this.scene, f = FIGURES[nom], o = { sol: this.sol, ciel: s.ciel, large: this.large, sens: sign(b.x - a.x) || 1, tete: s.teteLibre };
-    if (nom === "tete" && !o.tete) nom = "cloche";
+  // Une passe : des étapes qui s'enchaînent. { porte, de, a, duree } : la main l'emmène. { vx, vy, w, duree } : elle vole.
+  // avis : [[secondes avant l'arrivée, faire], …]
+  passer(etapes, { fini, avis = [], ...plus }) {
     this.regard(false);
-    this.pourRire = false; // une histoire entre eux : elle peut s'interrompre
-    this.vol = { nom, f, a, b, o, debut: performance.now(), duree: f.duree * 1000 * facteur, fini, avant: -1 };
-    this.mode = "vol";
-    if (f.doubles) this.doubles = Array.from({ length: f.doubles }, () => { const c = this.corps.cloneNode(true); s.ciels.append(c); return c; });
-    if (f.trou) s.ouvrirPortails(portes(a, b, o), this.vol.duree, f.trou);
-    if (f.lent) setTimeout(() => this.vol?.nom === "ralenti" && s.ralentir(true, this.vol.duree * (f.lent[1] - f.lent[0])), this.vol.duree * f.lent[0]);
-    if (f.brutal) s.viserCible(b.x, this.vol.duree);
-    if (f.nom) s.crier(f.nom, mel(a.x, b.x, .5));
-    if (nom !== "cloche") son(f.brutal ? "fusee" : "file");
-    s.tourner();
+    for (const e of etapes) e.pas = max(1, Math.round(e.duree / PAS));
+    const total = etapes.reduce((s, e) => s + e.pas * PAS, 0);
+    Object.assign(this, { mode: "vol", porteur: null, main: null, reste: 0, vol: { ...plus, etapes, i: -1, n: 0, ecoule: 0, total, fini, avis: avis.map(([q, f]) => [max(0, total - q), f]).sort((a, b) => a[0] - b[0]) } });
+    this.suite();
+    this.scene.tourner();
+    return total;
+  }
+  suite() {
+    const v = this.vol, e = v.etapes[++v.i];
+    v.n = 0;
+    if (!e) { this.vol = null; this.mode = "libre"; v.fini?.(v); return; }
+    e.debut?.();
+    if (e.porte) { e.de = { x: this.x, y: this.y }; return; }
+    Object.assign(this, { vx: e.vx, vy: e.vy, w: e.w });
+    this.vEcrase += 3.2; // elle s'aplatit un peu sous le coup
+    this.normale = Math.atan2(-e.vy, -e.vx) * 180 / PI;
   }
 
-  impact(force, x = this.x) { // elle s'écrase au sol, et la poussière vole
-    this.vEcrase += min(9, force * .011);
-    if (force > 160) this.scene.anneauAuSol(x, min(1, force / 700));
-    son(force > 420 ? "choc" : "rebond");
+  // Un choc, d'où qu'il vienne : elle s'écrase dans le bon sens, et ça fait du bruit selon la force.
+  toucher(quoi, force, nx, ny, c) {
+    const s = this.scene;
+    this.normale = Math.atan2(ny, nx) * 180 / PI;
+    this.vEcrase += min(9, force * .0125) * (this.genre === "plage" ? 1.25 : this.genre === "super" ? .7 : 1);
+    if (quoi === "sol") {
+      if (force > 150) s.anneauAuSol(this.x, min(1, force / 800));
+      if (force > 70) son(force > 620 ? "choc" : "rebond", min(1, force / 520));
+      s.terrain.auSol(force);
+    } else if (quoi === "mur") {
+      if (force > 90) { s.etincelles(this.x + (nx < 0 ? RAYON : -RAYON), this.y, force > 400 ? 9 : 4); son("rebond", min(1, force / 520)); }
+    } else s.terrain.heurt(c.acteur, force, nx, ny);
   }
 
   // ---------------------------------------------------------- le temps qui passe
 
   pas(dt, t) {
-    const x0 = this.x, y0 = this.y;
-    if (this.mode === "vol") this.voler(t);
-    else if (this.mode === "libre") this.tomber(dt);
+    const sim = this.mode === "vol" || this.mode === "libre";
+    if (sim) {
+      this.reste += dt;
+      while (this.reste >= PAS && (this.mode === "vol" || this.mode === "libre")) { this.reste -= PAS; this.unPas(); }
+      if (this.mode !== "vol" && this.mode !== "libre") this.reste = 0;
+    } else if (this.mode === "main") this.suivre(dt, this.main.x, this.main.y, 1500, 66);
+    else if (this.mode === "tenue") {
+      const { a, x, y } = this.porteur, p = a.perso, e = this.scene.echelle;
+      this.suivre(dt, a.px + x * e, this.scene.y - (y + p.hauteur + abs(Math.sin(p.route.pas)) * (p.enRoute ? p.allure.leve : 0)) * e, 2600, 88);
+    }
+    const v = this.vitesse;
     if (this.mode !== "pose") {
-      const vx = (this.x - x0) / dt, vy = (this.y - y0) / dt, v = hypot(vx, vy);
-      this.rot += (this.mode === "vol" ? sign(vx || 1) * (260 + v * .5) : vx / RAYON * 57.3) * dt;
-      if (v > 5 && v < 6000) this.angle = Math.atan2(vy, vx) * 180 / PI;
-      this.etire = mel(this.etire, v < 6000 ? min(.42, max(0, v - 260) / 2400) : 0, min(1, dt * 22));
+      this.rot += this.w * dt * 180 / PI;
+      if (v > 5) this.angle = Math.atan2(this.vy, this.vx) * 180 / PI;
+      this.etire = mel(this.etire, min(.24, max(0, v - 420) / 3600), min(1, dt * 22));
     } else this.etire = 0;
-    this.vEcrase += (-this.ecrase * 620 - this.vEcrase * 17) * dt;
-    this.ecrase = borner(this.ecrase + this.vEcrase * dt, -.28, .42);
+    this.vEcrase += (-this.ecrase * 760 - this.vEcrase * 21) * dt;
+    this.ecrase = borner(this.ecrase + this.vEcrase * dt, -.2, .4);
     this.suivreTrace(t);
   }
-  voler(t) {
-    const v = this.vol, k = borner((t - v.debut) / v.duree, 0, 1), [x, y, g = 1] = v.f.pos(v.a, v.b, v.o, k), passe = q => v.avant < q && k >= q;
-    if (v.f.trou && passe(v.f.trou[0]) || v.f.trou && passe(v.f.trou[1]) || v.f.brutal && passe(.66)) this.sillage = [];
-    Object.assign(this, { x, y, gros: g });
-    for (const c of v.f.chocs || []) if (passe(c)) this.impact(520, x);
-    if (v.f.mur && passe(v.f.mur)) { this.scene.etincelles(x, y, 9); son("choc"); this.vEcrase -= 5; }
-    if (v.nom === "tete" && passe(.5)) this.scene.coupDeTete();
-    this.doubles?.forEach((c, i) => {
-      const q = k * PI, d = (i - 1) * 2 * PI / 3 + k * 7, f = sin(q);
-      c.setAttribute("transform", `translate(${(x + cos(d) * 30 * f).toFixed(1)} ${(y + sin(d) * 34 * f).toFixed(1)}) rotate(${this.rot.toFixed(0)})`);
-      c.setAttribute("opacity", (.75 * min(1, f * 3)).toFixed(2));
-    });
-    v.avant = k;
-    if (k < 1) return;
-    this.doubles?.forEach(c => c.remove());
-    this.doubles = null;
-    this.vol = null;
-    this.gros = 1;
-    this.lacher(v.f.brutal ? -v.o.sens * 30 : 0, v.f.brutal ? -470 : -90);
-    if (v.f.brutal) this.impact(900);
-    v.fini?.(v);
+  suivre(dt, x, y, k, c) {
+    this.vx += ((x - this.x) * k - this.vx * c) * dt;
+    this.vy += ((y - this.y) * k - this.vy * c) * dt;
+    this.x = borner(this.x + this.vx * dt, RAYON, this.large - RAYON);
+    this.y = min(this.sol, this.y + this.vy * dt);
+    this.w += ((this.fait || this.vx * .012) - this.w) * min(1, dt * 5); // fait : quelqu'un la fait tourner sur son doigt
   }
-  tomber(dt) {
-    const s = this.scene, sol = this.sol, avant = this.y;
-    this.vy += this.pesanteur * dt;
-    this.x += this.vx * dt;
-    this.y += this.vy * dt;
-    if (this.vy > 0 && !s.solo) for (const a of s.la) { // sur une tête, ça repart
-      const haut = s.y - (a.perso.haut + a.perso.jambes + a.perso.hauteur) * s.echelle - RAYON, large = a.perso.demi * s.echelle * .92 + 3;
-      if (avant <= haut + 2 && this.y > haut && abs(this.x - a.px) < large) {
-        this.y = haut;
-        this.vy = -max(230, this.vy * .82);
-        this.vx = (this.vx + (this.x - a.px) * 3.4 + hasard(-20, 20)) * .9;
-        if (++this.tetes > 2) this.vx += (sign(this.maison - this.x) || 1) * 90 * this.tetes; // elle ne va pas y passer la nuit
-        this.vEcrase += 4;
-        s.touchee(a, -this.vy);
-      }
+  unPas() {
+    const v = this.vol;
+    if (v) {
+      const e = v.etapes[v.i];
+      v.n++;
+      v.ecoule += PAS;
+      if (e.porte) {
+        const k = min(1, v.n / e.pas), q = doux(k), x = mel(e.de.x, e.a.x, q), y = mel(e.de.y, e.a.y, q) - (e.arc || 0) * 4 * k * (1 - k);
+        this.vx = (x - this.x) / PAS; this.vy = (y - this.y) / PAS;
+        Object.assign(this, { x, y });
+      } else this.simuler(false);
+      while (v.avis.length && v.avis[0][0] <= v.ecoule) v.avis.shift()[1]();
+      if (this.vol === v && v.n >= e.pas) this.suite();
+      return;
     }
-    if (this.y >= sol) {
-      this.y = sol;
-      const v = this.vy;
-      if (s.solo && v > 0) s.finirJongle();
-      if (v > 85) { this.vy = -v * .64; this.vx *= .88; this.impact(v); } else { this.vy = 0; this.vx *= exp(-(this.rentre ? 0 : 1.7) * dt); }
-    }
-    const mur = this.x < RAYON ? 1 : this.x > this.large - RAYON ? -1 : 0;
-    if (mur) {
-      this.x = mur > 0 ? RAYON : this.large - RAYON;
-      if (abs(this.vx) > 140) { s.etincelles(this.x, this.y, 5); son("rebond"); }
-      this.vx = mur * abs(this.vx) * .74;
-      this.vEcrase -= 3;
-    }
-    if (this.y < sol || this.vy) { this.tranquille = 0; return; }
-    const reste = this.maison - this.x; // au sol : elle rentre en roulant, comme un petit chien
-    if (this.rentre) {
-      if (abs(reste) < 2.5) return this.arriver();
-      const but = sign(reste) * min(230, 46 + abs(reste) * 3.2);
-      this.vx += (but - this.vx) * min(1, dt * 7);
-      if (abs(reste) > 120 && Math.random() < dt * 1.3) this.vy = -170;
-    } else if (abs(this.vx) < 26) {
-      this.tranquille += dt;
-      if (abs(reste) < 5 && this.tranquille > .05) this.arriver();
-      else if (this.tranquille > (this.attend ?? .4)) { this.rentre = true; if (abs(reste) > 60) { this.regard(true, sign(reste), 0); this.vy = -150; } }
-    }
+    this.simuler(!this.scene.solo);
+    if (this.mode !== "libre") return;
+    if (this.guet?.(this)) this.guet = null; // quelqu'un attend le bon moment pour la toucher
+    if (this.mode !== "libre") return;
+    if (this.vx === 0 && this.vy === 0 && this.y >= this.sol - .01) { this.mode = "pose"; this.w = 0; this.scene.terrain.arretee(); }
   }
-  arriver() { this.attend = undefined; this.regard(false); this.poser(this.maison); this.vEcrase = 1.4; this.scene.poserBalle(); }
+  simuler(corps) {
+    const { etat } = this;
+    Object.assign(etat, { x: this.x, y: this.y, vx: this.vx, vy: this.vy, w: this.w, matiere: this.matiere, g: this.pesanteur });
+    avancer(etat, this.monde(corps), PAS, this.dit);
+    Object.assign(this, { x: etat.x, y: etat.y, vx: etat.vx, vy: etat.vy, w: etat.w });
+    const { apres } = this; // quelqu'un l'a frappée pendant ce choc
+    this.apres = null;
+    apres?.();
+  }
+  get etatPhysique() { return { x: this.x, y: this.y, vx: this.vx, vy: this.vy, w: this.w, r: RAYON, matiere: this.matiere }; }
+  // Le corps qu'elle touche pendant qu'on la tient, s'il y en a un.
+  contre() { return this.scene.corps().map(c => [c, toucheCorps(this, c)]).find(([, t]) => t); }
 
   suivreTrace(t) {
-    const v = hypot(this.vx, this.vy), s = this.sillage;
-    if (this.gros > 0 && (this.mode === "vol" || this.mode === "libre" && v > 330 || this.mode === "main" && this.vite)) {
-      s.unshift({ x: this.x, y: this.y, t, g: this.gros });
+    const v = this.vitesse, s = this.sillage;
+    if ((this.mode === "vol" || this.mode === "libre" || this.mode === "main") && v > 300) {
+      s.unshift({ x: this.x, y: this.y, t, g: min(1, (v - 260) / 260) });
       const f = CHALEURS[this.chaleur].flamme;
       if (f && t - (this.derniereFlamme || 0) > 26) { this.derniereFlamme = t; this.scene.flamme(this.x, this.y, f[Math.floor(Math.random() * f.length)]); }
     }
-    const duree = 150 + this.chaleur * 45;
+    const duree = 110 + this.chaleur * 50;
     while (s.length && (t - s.at(-1).t > duree || s.length > 26)) s.pop();
   }
   peindre() {
-    const f = x => x.toFixed(2), e = this.ecrase, haut = max(0, this.sol - this.y);
-    this.g.setAttribute("transform", `translate(${f(this.x)} ${f(this.y + max(0, e) * RAYON * .8)})`);
-    this.corps.setAttribute("transform", `scale(${f(this.gros * (1 + e * .8))} ${f(this.gros * (1 - e))}) rotate(${f(this.angle)}) scale(${f(1 + this.etire)} ${f(1 - this.etire * .55)}) rotate(${f(-this.angle)})`);
-    this.coutures.setAttribute("transform", `rotate(${f(this.rot % 360)})`);
-    this.ombre.setAttribute("transform", `translate(${f(this.x)} ${f(this.scene.y + 1.5)}) scale(${f(max(.3, 1 - haut / 210) * (1 + e * .5))})`);
-    this.ombre.setAttribute("opacity", f(this.gros ? max(.08, .4 - haut / 420) : 0));
+    const f = x => x.toFixed(2), e = this.ecrase, sim = this.mode === "vol" || this.mode === "libre", q = sim ? this.reste : 0;
+    const n = this.normale * PI / 180, x = this.x + this.vx * q - Math.cos(n) * max(0, e) * RAYON * .8, y = min(this.sol + 2, this.y + this.vy * q - Math.sin(n) * max(0, e) * RAYON * .8), haut = max(0, this.sol - y);
+    mettre(this.g, "transform", `translate(${f(x)} ${f(y)})`);
+    mettre(this.corps, "transform", `rotate(${f(this.normale)}) scale(${f(1 - e)} ${f(1 + e * .75)}) rotate(${f(this.angle - this.normale)}) scale(${f(1 + this.etire)} ${f(1 - this.etire * .55)}) rotate(${f(-this.angle)})`);
+    mettre(this.coutures, "transform", `rotate(${f(this.rot % 360)})`);
+    mettre(this.ombre, "transform", `translate(${f(x + Personnage.lumiere.dx * (4 + haut * .4))} ${f(this.scene.y + 1.5)}) scale(${f(max(.3, 1 - haut / 210) * (1 + max(0, e) * .4))})`);
+    mettre(this.ombre, "opacity", f(max(.08, .4 - haut / 420)));
     const s = this.sillage, bord = r => { // un ruban qui s'affine
       if (s.length < 3) return "";
       const g = [], d = [];
@@ -271,21 +228,7 @@ export class Balle {
       });
       return "M" + g.join("L") + "L" + d.reverse().join("L") + "Z";
     };
-    this.trace.children[0].setAttribute("d", bord(.95));
-    this.trace.children[1].setAttribute("d", bord(.45));
-  }
-
-  // ---------------------------------------------------------- son petit caractère
-
-  vivre(t) {
-    if (this.mode !== "pose" || t < this.prochaine) return;
-    this.prochaine = t + hasard(7000, 15000);
-    const aMoi = this.scene.balle.chez === this.scene.moi, n = Math.random();
-    const yeux = (x, y, d) => setTimeout(() => this.mode === "pose" && this.regard(true, x, y), d);
-    yeux(0, 0, 0); yeux(-1, -.2, 500); yeux(1, -.2, 1050); yeux(0, aMoi ? .9 : 0, 1600);
-    [900, 1800].forEach(d => setTimeout(() => this.cligner(), d));
-    setTimeout(() => this.mode === "pose" && this.regard(false), 3000);
-    if (n < .4) [1700, 2150].forEach(d => setTimeout(() => this.sauter(190), d)); // « on joue ? »
-    else if (n < .72) setTimeout(() => { if (this.mode === "pose") { this.attend = .9; this.lacher(hasard(70, 150) * (Math.random() < .5 ? -1 : 1), -110); } }, 1500); // elle va se promener
+    this.trace.children[0].setAttribute("d", bord(.9));
+    this.trace.children[1].setAttribute("d", bord(.42));
   }
 }

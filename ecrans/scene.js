@@ -5,8 +5,12 @@
 
 import { el, svg } from "./commun.js";
 import { Personnage, FORMES, calme, degrade, hasard, borner } from "./personnage.js";
-import { Balle, figure } from "./balle.js";
+import { Balle } from "./balle.js";
+import { Terrain } from "./terrain.js";
 import { Theatre } from "./theatre.js";
+import { Caractere } from "./caractere.js";
+import { Ciel } from "./ciel.js";
+import { Souris, Vie } from "./vie.js";
 import { son, rythme } from "./sons.js";
 
 const melange = (a, b, k) => a + (b - a) * k;
@@ -15,14 +19,23 @@ const LENT = 1.2e6, RAPIDE = 40e6; // octets/s : on s'ennuie en dessous, on jubi
 const FETE = ["#ffd047", "#ff6fae", "#6bcaff", "#69e2b2", "#c9a0ff", "#ff9f7d"];
 let compteur = 0;
 
-function saison(d = new Date()) {
+export function saison(d = new Date()) {
   const j = (d.getMonth() + 1) * 100 + d.getDate();
   if (j >= 1220 && j <= 1226) return "noel";
   if (j === 1231 || j === 101) return "fete";
   if (j === 1031) return "sorciere";
   return null;
 }
-function moment(h = new Date().getHours()) { return h < 5 || h >= 21 ? "nuit" : h < 8 ? "aube" : h < 17 ? "jour" : "soir"; }
+
+// Les goûts de la personne pour cet écran. vie : calme, vivant ou fou. souris : jamais, parfois ou souvent. ciel : heure, jour, soir ou nuit. chapeaux : saison ou jamais.
+const GOUTS = { vie: "vivant", souris: "parfois", ciel: "heure", chapeaux: "saison" };
+export const lireGouts = () => { try { return { ...GOUTS, ...JSON.parse(localStorage.getItem("gouts") || "{}") }; } catch { return { ...GOUTS }; } };
+const ENTRAIN = { calme: .42, vivant: 1, fou: 2.3 };
+// Le visage de chacun quand rien ne se passe : on les reconnaît à ça.
+export const VISAGES = {
+  pile: { ouvert: 1.08, taille: 1.03, sourire: .46, large: .48 }, reveur: { ouvert: .8, sourire: .24, large: .34, penche: -5 }, curieux: { ouvert: 1.07, sourire: .26, leve: .4, sourcil: .35, penche: 2 }, timide: { ouvert: .94, sourire: .16, large: .28, joues: .3, penche: 3 },
+  farceur: { ouvert: .92, sourire: .4, large: .48, travers: .45 }, grognon: { ouvert: .74, sourire: -.02, large: .36, sourcil: .75, pente: .2 }, star: { ouvert: .86, sourire: .38, large: .46, travers: .25, penche: -3 }, zen: { ouvert: .62, sourire: .32, large: .36 },
+};
 
 export class Scene {
   // moi : l'appareil qui regarde, toujours à droite comme ses bulles. ciel : espace réservé en haut.
@@ -40,62 +53,105 @@ export class Scene {
     this.prochaineHistoire = this.activite + hasard(3500, 6000);
     this.theatre = new Theatre(this);
     this.passants = new Set(); // ceux qui ne font que passer : le visiteur à la porte
-    this.voute = svg("g", { class: "voute" });
-    this.lune = svg("g", { class: "lune" }, svg("circle", { r: 46, fill: `url(#clair${++compteur})` }), svg("path", { d: "M1 -13A13 13 0 1 0 13 3A10.6 10.6 0 0 1 1 -13Z", fill: "#ffe9b0" }));
+    this.reglages = lireGouts();
+    this.tempo = 1; // 1 : la vraie vitesse du temps. Moins : un ralenti.
+    this.souris = new Souris(hote);
+    this.voute = new Ciel(this);
     this.fond = svg("g");
     this.trajets = svg("g");
     this.troupe = svg("g");
     this.ciels = svg("g", { class: "ciels" });
-    const lueur = svg("radialGradient", { id: "clair" + compteur }, svg("stop", { offset: 0, "stop-color": "#ffe9b0", "stop-opacity": .26 }), svg("stop", { offset: 1, "stop-color": "#ffe9b0", "stop-opacity": 0 }));
     const b = "balle" + ++compteur;
-    this.defs = svg("defs", {}, lueur,
+    this.defs = svg("defs", {},
       ...Balle.defs(b),
-      degrade("sol" + b, 0, 1, [0, "#8f86ff", 0], [.45, "#8f86ff", .13], [1, "#8f86ff", .03]),
+      degrade("sol" + b, 0, 1, [0, "var(--c-sol1)"], [1, "var(--c-sol2)"]),
       degrade("feu" + b, 0, 1, [0, "#fff3b0"], [.35, "#ffb02e"], [1, "#ff4d2e", 0]));
     this.idBalle = b;
     this.parterre = svg("rect", { fill: `url(#sol${b})` });
     this.dessin = svg("svg", { "aria-hidden": "true" });
     const bille = this.bille = new Balle(this, b);
     this.sols = svg("g", { class: "ciels" }); // ce qui se passe par terre, sous les pieds
-    this.dessin.append(this.defs, this.voute, this.lune, this.parterre, this.fond, this.trajets, this.sols, bille.ombre, this.troupe, bille.trace, bille.g, this.ciels);
+    this.terrain = new Terrain(this);
+    this.vie = new Vie(this);
+    this.dessin.append(this.defs, this.parterre, this.fond, this.trajets, this.sols, bille.ombre, this.troupe, bille.trace, bille.g, this.ciels);
     this.titre = el("strong");
     this.detail = el("span");
     this.bulletin = el("div", { class: "bulletin", role: "status" }, this.titre, this.detail);
     this.anneau = svg("circle", { cx: 26, cy: 26, r: 21, pathLength: 100 });
     this.bouton = el("button", { type: "button", class: "toucher", hidden: true }, svg("svg", { viewBox: "0 0 52 52" }, this.anneau));
     this.rendreLancable(this.bouton);
-    bille.prise.addEventListener("pointerdown", e => { // elle n'est pas à nous, mais elle est chatouilleuse
+    bille.prise.addEventListener("pointerdown", e => { // elle n'est pas à nous, mais on peut lui donner une pichenette
       e.stopPropagation();
       this.activer();
-      if (bille.mode !== "pose") return;
-      bille.regard(true, 0, .8);
+      if (bille.mode !== "pose" && bille.mode !== "libre" || calme.matches) return;
+      const x = e.clientX - this.hote.getBoundingClientRect().left, d = borner((bille.x - x) / 11, -1, 1);
+      bille.regard(true, -d, .4);
       setTimeout(() => bille.regard(false), 1300);
-      bille.sauter(240);
-      son("boing");
+      bille.lacher(d * 190, -hasard(280, 360), d * 14);
+      son("rebond", .8);
+      this.terrain.convoiter();
     });
     this.bouton.addEventListener("click", e => { if (!e.detail) this.frapper(); }); // clavier
     this.annonceur = el("p", { class: "trouvaille", role: "status" });
+    hote.prepend(this.voute.noeud);
     hote.append(this.dessin, this.bulletin, this.bouton, this.annonceur);
     hote.addEventListener("contextmenu", e => e.preventDefault());
     new ResizeObserver(() => this.placer()).observe(hote);
     this.horloge();
     setInterval(() => this.horloge(), 60000);
     setInterval(() => { if (!document.hidden) this.vivre(); }, 700);
-    // Toute activité réveille la troupe ; un doigt posé attire les regards un instant.
-    addEventListener("pointermove", e => { if (e.pointerType === "mouse") this.activer(); }, { passive: true });
+    setInterval(() => { if (!document.hidden) { const t = performance.now(); this.vie.sentir(t); this.terrain.veiller(t); } }, 125);
+    // Toute activité réveille la troupe. La souris est suivie partout ; un doigt, le temps qu'il est posé et un peu après.
+    addEventListener("pointermove", e => {
+      if (e.pointerType === "mouse") this.activer(); else if (!this.doigtPose) return;
+      this.souris.bouger(e.clientX, e.clientY);
+      this.tourner();
+    }, { passive: true });
+    document.documentElement.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") this.souris.partir(); });
     addEventListener("keydown", () => this.activer());
     addEventListener("pointerdown", e => {
       this.activer();
       if (e.pointerType === "mouse") return;
+      this.doigtPose = true;
       this.regarder([e.clientX, e.clientY]);
       clearTimeout(this.doigt);
-      this.doigt = setTimeout(() => this.regarder(null), 1600);
     }, { passive: true });
+    for (const q of ["pointerup", "pointercancel"]) addEventListener(q, e => {
+      if (e.pointerType === "mouse") return;
+      this.doigtPose = false;
+      clearTimeout(this.doigt);
+      this.doigt = setTimeout(() => this.souris.partir(), 1500);
+    }, { passive: true });
+    // Un clic par terre : quelqu'un vient voir.
+    this.dessin.addEventListener("pointerdown", e => {
+      if (e.button || calme.matches || !this.acteurs.size) return;
+      const c = hote.getBoundingClientRect(), x = e.clientX - c.left, y = e.clientY - c.top;
+      if (y > this.y - 14) this.vie.appeler(x); else if (e.target === this.dessin) this.vie.montrer(x, y);
+    });
   }
 
   get xyBalle() { return this.acteurs.size ? [this.bille.x, this.bille.y] : null; }
   perso(id) { return this.acteurs.get(id)?.perso; }
   get la() { return [...this.acteurs.values()].filter(a => a.present); }
+  // Disponible : il ne travaille pas, ne joue pas, ne vole pas, et n'est pas dans une histoire.
+  libre(a) { const p = a.perso; return a.present && p.base === "calme" && !p.tenu && !p.jet && !a.envol && !this.fete && !this.theatre.piece?.acteurs.includes(a) && !this.occupee; }
+  dit(a, texte) { a.perso.bulle(texte, 1000 + texte.length * 55, texte.length > 9 ? 12.5 : 14); }
+
+  regler(gouts) {
+    Object.assign(this.reglages, gouts);
+    try { localStorage.setItem("gouts", JSON.stringify(this.reglages)); } catch { /* mémoire refusée */ }
+    this.horloge();
+    this.accorder();
+  }
+  // Ce que la balle peut cogner. Calculé une fois par pas de temps.
+  corps() {
+    if (this.volumes) return this.volumes;
+    const e = this.echelle;
+    return this.volumes = [...this.acteurs.values()].filter(a => !a.envol).map(a => {
+      const p = a.perso, r = p.r.rot.x * Math.PI / 180;
+      return { acteur: a, x: a.px, bas: this.y - p.hauteur * e, demi: (p.demi > 60 ? 62 : p.demi) * e, haut: (p.haut + p.jambes * (p.assis ? .2 : 1)) * e, rond: 12 * e, a: r, vx: (p.jet ? p.jet.vx : p.route.v) * e, vy: p.hauteur > 0 ? -p.vh * e : 0 };
+    });
+  }
 
   // ---------------------------------------------------------- la troupe
 
@@ -107,7 +163,7 @@ export class Scene {
       let a = this.acteurs.get(d.id);
       if (!a) {
         const scene = this, perso = new Personnage(d.genre, { membres: true }), n = perso.n, { demi, haut } = perso, plaque = svg("text", { class: "plaque", y: 20 });
-        a = { perso, plaque, id: d.id, tapes: [],
+        a = { perso, plaque, id: d.id, tapes: [], c: new Caractere(d.id, d.genre, d.caractere),
           get px() { return this.x + (perso.route.x + perso.r.dx.x) * scene.echelle; }, // là où il est vraiment
           g: svg("g", {}, perso.ombre, perso.manege, plaque, svg("rect", { class: "prise", x: -demi - 6, y: -haut - 8, width: demi * 2 + 12, height: haut + 14, fill: "transparent" })),
           trajet: svg("path"),
@@ -123,8 +179,12 @@ export class Scene {
         this.trajets.append(a.trajet);
         this.fond.append(a.halo);
         this.acteurs.set(d.id, a);
+        perso.peiner = n => a.c.peiner(n);
+        this.incarner(a);
+        a.c.retrouver();
         a.neuf = true;
       }
+      if (d.caractere && a.c.changer(d.caractere)) { this.incarner(a); if (!a.neuf && d.present) { this.vie.deranger(a); a.perso.retourner(false, 1); a.perso.sauter(220); a.perso.prendre("etoiles", 900); } }
       const reveil = a.present === false && d.present, depart = a.present && !d.present;
       Object.assign(a, { present: d.present, choix: d.choix });
       const c = `c-${d.couleur}${d.present ? " eveille" : ""}`;
@@ -141,16 +201,25 @@ export class Scene {
     this.majTrajets();
   }
 
+  // Son caractère passe dans son corps : ressorts, démarche, visage au repos, façon de se tenir.
+  incarner(a) {
+    const p = a.perso;
+    p.tenirDe(a.c.allure);
+    p.repos = VISAGES[a.c.cle];
+    p.posture = a.c.postures[0];
+    p.viser();
+    p.reveiller();
+  }
   // Un nouveau arrive en courant depuis le bord, freine, et salue.
   entrerEnScene(a) {
     const p = a.perso;
     if (calme.matches || !this.hote.clientWidth) return;
     if (!a.present) { p.manege.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 }); return; }
     const bord = a.id === this.moi ? this.hote.clientWidth + 90 : -90;
-    p.route.x = p.route.but = (bord - a.x) / this.echelle;
+    p.placer((bord - a.x) / this.echelle);
     p.peindre(0);
     p.prendre("content", 2600);
-    p.marcher(0, borner(Math.abs(p.route.x) * 1.6, 210, 620)).then(() => { p.secouer(a.id === this.moi ? -200 : 200); p.tasser(1.6); p.mimer("saluer", 1300); this.poussiere(a); });
+    p.marcher(0, borner(Math.abs(p.route.x) * 1.6, 210, 620)).then(() => { p.secouer(a.id === this.moi ? -200 : 200); p.tasser(1.6); p.mimer(a.c.audace < .3 ? "menotte" : "saluer", 1300); if (a.c.confiance > .8) p.prendre("amoureux", 1500); this.poussiere(a); });
   }
 
   arrivee(a) {
@@ -179,14 +248,13 @@ export class Scene {
       a.halo.setAttribute("transform", `translate(${a.x} ${y - 42 * s})`);
       a.perso.bornes = [(30 - a.x) / s, (l - 30 - a.x) / s]; // les murs, quand on le lance
     }
-    for (const [k, v] of Object.entries({ x: 0, y: y - 34, width: l, height: h - y + 34 })) this.parterre.setAttribute(k, v);
+    for (const [k, v] of Object.entries({ x: 0, y: y - 4, width: l, height: h - y + 4 })) this.parterre.setAttribute(k, v);
     if (m) autres.forEach(a => {
       const c = this.courbe(a, m);
       a.trajet.setAttribute("d", `M${c.xa} ${c.ya}Q${(c.xa + c.xb) / 2} ${2 * c.sommet - (c.ya + c.yb) / 2} ${c.xb} ${c.yb}`);
     });
-    this.lune.setAttribute("transform", `translate(${large ? l * .29 : 78} ${large ? 46 : y - 146})`);
-    this.semer();
-    this.poserBalle();
+    this.voute.placer();
+    if (this.bille.mode === "pose" || !this.bille.mode) this.poserBalle(); else this.tourner();
   }
 
   courbe(de, vers) {
@@ -211,8 +279,9 @@ export class Scene {
   // ---------------------------------------------------------- la vie
 
   horloge() {
-    this.saison = saison();
-    this.moment = moment();
+    this.saison = this.reglages.chapeaux === "jamais" ? null : saison();
+    this.moment = this.voute.horloge(this.reglages.ciel);
+    Personnage.lumiere = this.voute.lumiere;
     this.hote.classList.remove("nuit", "aube", "jour", "soir");
     this.hote.classList.add(this.moment);
     this.neiger("saison", this.saison === "noel");
@@ -245,6 +314,7 @@ export class Scene {
         : a.role ? a.role : part ? (part.debit > RAPIDE ? "malin" : part.debit < LENT ? "triste" : "concentre")
         : jeu ? (this.balle.chez === a.id ? "malin" : "curieux")
         : this.sommeil === 2 ? "dort" : this.sommeil === 1 ? "somnole" : "calme");
+      if (a.perso.base !== "calme") a.perso.asseoir(false);
       a.perso.coiffer(this.couronne > performance.now() && a.present ? "couronne" : this.saison || (a.perso.base === "dort" && (this.moment === "nuit" || this.sommeil === 2) ? "nuit" : null));
     }
     this.tourner();
@@ -257,64 +327,45 @@ export class Scene {
     this.sommeil = this.dodoJusqua > t || inactif > 130000 ? 2 : inactif > 85000 ? 1 : 0;
     if (this.sommeil !== avant || this.couronne) { if (this.couronne < t) this.couronne = 0; this.accorder(); }
     if (calme.matches) return;
-    this.bille.vivre(t);
+    const entrain = ENTRAIN[this.reglages.vie] || 1, dt = Math.min(2, (t - (this.vecu || t)) / 1000);
+    this.vecu = t;
+    this.voute.vivre(t, this.moment);
     if (this.occupee) { if (this.theatre.piece) this.theatre.couper(); this.prochaineHistoire = Math.max(this.prochaineHistoire, t + 3500); }
-    else if (t > this.prochaineHistoire && !this.theatre.piece && this.la.length) this.theatre.jouer().finally(() => this.prochaineHistoire = performance.now() + hasard(4500, 11000));
+    else if (t > this.prochaineHistoire && !this.theatre.piece && this.la.length) this.theatre.jouer().finally(() => this.prochaineHistoire = performance.now() + hasard(6000, 15000) / entrain);
     for (const a of this.acteurs.values()) {
       if (a.perso.base === "dort" && !a.perso.passager) {
+        a.perso.souffler(.52, 1.9);
         if (t > (a.prochainZ || 0)) { a.prochainZ = t + hasard(2300, 3400); this.ronfler(a); }
         continue;
       }
-      if (t > a.prochainClin) {
-        a.perso.cligner();
-        a.prochainClin = t + hasard(1700, 5600);
-        if (Math.random() < .2) setTimeout(() => a.perso.cligner(), 250);
+      const { c, perso: p } = a;
+      c.vivre(dt, !this.libre(a));
+      p.souffler((.8 + c.effort * 1.5 + (p.passager === "peur" ? .6 : 0)) * p.allure.souffle * (this.sommeil === 1 ? .7 : 1), .8 + c.effort * 1.1 + (p.assis ? .25 : 0));
+      if (t > a.prochainClin) { // clignements : plus rares quand il est captivé, plus lourds quand il est fatigué
+        p.cligner(c.force < .4 ? hasard(260, 460) : hasard(120, 190));
+        a.prochainClin = t + hasard(1500, 5400) * (.7 + c.patience * .5) * (a.att?.quoi === "souris" ? 1.4 : 1);
+        if (Math.random() < .18) setTimeout(() => p.cligner(130), 240);
       }
-      if (Math.random() < .18 && !a.coup) { a.perso.r.gx.v += hasard(-26, 26); a.perso.r.gy.v += hasard(-14, 14); a.perso.reveiller(); } // l'œil n'est jamais tout à fait immobile
-      if (t > a.prochaineIdee && !a.perso.passager && !a.perso.tenu && !this.fete && !this.theatre.piece) {
-        a.prochaineIdee = t + hasard(4200, 11000) * (this.la.length > 3 ? 1.8 : 1);
-        this.idee(a);
+      if (this.libre(a)) this.vie.remuer(a, t);
+      if (t > a.prochaineIdee && !p.passager && !p.tenu && !this.fete && !this.theatre.piece?.acteurs.includes(a) && !this.occupee) {
+        a.prochaineIdee = t + hasard(2600, 7600) * (.55 + c.patience * 1.1) * (this.la.length > 3 ? 1.8 : 1) / entrain;
+        this.vie.idee(a);
       }
     }
-    if (t > this.prochaineEtoile && this.sommeil < 2 && !this.vols.length) { this.prochaineEtoile = t + hasard(38000, 95000); this.filer(); }
+    if (t > this.prochaineEtoile && this.sommeil < 2 && !this.vols.length) { this.prochaineEtoile = t + hasard(38000, 95000); if (this.moment !== "jour") this.filer(); }
   }
 
   // Pas le moment de jouer la comédie : on travaille, on joue, on dort ou on se fait attraper.
   get occupee() {
-    return !!(this.vols.length || this.debits.length || this.solo || this.fete || this.sommeil || this.salive || this.visiteur || this.bille.mode === "main" || this.bille.mode === "vol" && !this.bille.pourRire
-      || this.balle.serie > 0 && this.finJeu > performance.now() || this.la.some(a => a.perso.tenu || a.perso.jet || a.envol));
+    return !!(this.vols.length || this.debits.length || this.solo || this.fete || this.sommeil || this.salive || this.visiteur || this.bille.mode === "main" || this.bille.mode === "vol" && !this.bille.vol?.pourRire
+      || this.balle.serie > 0 && this.finJeu > performance.now() || this.la.some(a => a.perso.tenu && !a.pendu || a.perso.jet || a.envol));
   }
 
   jeterUnOeil(a, vers, duree = 1200) {
     const point = Array.isArray(vers) ? vers : [vers.px, this.y + vers.perso.oeilY * this.echelle];
     a.coup = { point, fin: performance.now() + duree };
-    this.regarder();
-    setTimeout(() => this.regarder(), duree + 20);
-  }
-
-  // Une petite idée qui lui passe par la tête quand il ne se passe rien.
-  idee(a) {
-    const p = a.perso, amis = this.la.filter(b => b !== a), ami = amis[Math.floor(Math.random() * amis.length)];
-    if (p.base === "somnole") {
-      p.prendre("baille", 1300);
-      if (ami) setTimeout(() => ami.perso.base === "somnole" && ami.perso.prendre("baille", 1400), 1500); // c'est contagieux
-      return;
-    }
-    if (p.base !== "calme") return;
-    const idees = [
-      [3, () => this.jeterUnOeil(a, [a.x + hasard(-160, 160), this.y - hasard(-30, 190)], hasard(700, 1500))],
-      [2, () => { p.prendre("curieux", 1300); this.jeterUnOeil(a, this.xyBalle, 1300); }],
-      [2, () => { p.sauter(130); setTimeout(() => p.sauter(120), 330); }],
-      [2, () => { p.prendre("content", 2200); for (let i = 0; i < 4; i++) setTimeout(() => { p.secouer(i % 2 ? -80 : 80); if (i % 2 === 0) this.symbole(a, "\u266a"); }, i * 480); }],
-      [1, () => { p.tasser(-1.8); p.prendre("baille", 1000); }],
-      [.7, () => this.eternuer(a)],
-      ...ami && ami.perso.base === "calme" ? [
-        [4, () => { this.jeterUnOeil(a, ami, 2000); setTimeout(() => this.jeterUnOeil(ami, a, 1500), 450); setTimeout(() => { p.prendre("content", 1100); ami.perso.prendre("content", 1200); }, 800); }],
-        [1.6, () => { this.jeterUnOeil(a, ami, 1300); p.prendre("clin", 900); setTimeout(() => { ami.perso.prendre("rire", 900); ami.perso.secouer(70); }, 620); }],
-      ] : [],
-    ];
-    let n = Math.random() * idees.reduce((s, [q]) => s + q, 0);
-    idees.find(([q]) => (n -= q) <= 0)?.[1]();
+    this.tourner();
+    setTimeout(() => this.tourner(), duree + 20);
   }
 
   async eternuer(a) {
@@ -356,9 +407,12 @@ export class Scene {
         p.appuyer(false);
         p.r.dy.x = p.r.dy.v = 0;
         p.jet = null;
-        p.route.but = p.route.x;
+        p.asseoir(false);
+        p.retourner(false);
+        p.placer(p.route.x);
         geste.depart = p.route.x;
-        p.prendre("peur", 60000);
+        this.vie.deranger(a);
+        p.prendre({ pile: "etoiles", farceur: "fou", zen: "serein", grognon: "vexe" }[a.c.cle] || "peur", 60000); // chacun le prend à sa façon
         for (const b of this.la) if (b !== a) b.perso.prendre("surpris", 900);
       }
       if (a.glisse) { const [g, d] = p.bornes; p.tenu = { x: borner(dx, g - geste.depart, d - geste.depart), y: borner(dy, 0, 150) }; geste.haut = Math.max(geste.haut || 0, dy);
@@ -374,24 +428,8 @@ export class Scene {
       clearTimeout(g.long);
       g.fini = true;
       if (p.tenu) {
-        p.tenu = null;
-        p.route.x = p.route.but = p.route.x + p.r.dx.x; // il reste là où on l'a lâché, puis il rentre
         const t = performance.now(), debut = g.suite.find(q => t - q.t < 110), fin = g.suite.at(-1), s = debut ? Math.max(16, t - debut.t) / 1000 : 1; // l'élan du doigt
-        const elan = debut ? (fin.x - debut.x) / s : 0, monte = debut ? (fin.y - debut.y) / s : 0;
-        p.r.dx.x = p.r.dx.v = p.r.dx.but = p.r.rot.but = 0;
-        a.lache = g.haut > 34;
-        if (Math.hypot(elan, monte) > 420) { // jeté pour de bon : il vole à travers la scène
-          son("chute");
-          p.jeter(borner(elan * 1.15, -1100, 1100), borner(monte, 120, 720));
-          for (const b of this.la) if (b !== a) { b.perso.prendre("surpris", 1200); b.perso.mimer("joues", 1200); }
-          return this.tourner();
-        }
-        p.vh = Math.max(p.vh, 1);
-        setTimeout(() => this.rappeler(a, 130), 900);
-        if (p.hauteur > 25) son("chute");
-        if (p.hauteur < 4) p.oublier();
-        this.tourner();
-        return;
+        return this.relacher(a, debut ? (fin.x - debut.x) / s : 0, debut ? (fin.y - debut.y) / s : 0, g.haut);
       }
       p.appuyer(false);
       if (!g.caresse) this.taper(a);
@@ -399,7 +437,26 @@ export class Scene {
     a.g.addEventListener("pointerup", lacher);
     a.g.addEventListener("pointercancel", lacher);
     a.g.addEventListener("click", () => { if (a.choix && !a.glisse) this.surAppareil?.(a.id); });
-    a.g.addEventListener("pointerenter", e => { if (e.pointerType === "mouse" && a.present && !geste && !p.passager && p.base === "calme") { p.prendre("curieux", 700); p.tasser(-.7); } });
+  }
+  // On le lâche : doucement, il retombe sur ses pieds ; avec de l'élan, il traverse la scène.
+  relacher(a, elan = 0, monte = 0, haut = 0) {
+    const p = a.perso;
+    p.tenu = null;
+    p.placer(p.route.x + p.r.dx.x); // il reste là où on l'a lâché, puis il rentre
+    p.r.dx.x = p.r.dx.v = p.r.dx.but = p.r.rot.but = 0;
+    a.lache = haut > 34;
+    if (Math.hypot(elan, monte) > 420) {
+      son("chute");
+      p.jeter(borner(elan * 1.15, -1100, 1100), borner(monte, 120, 720));
+      a.c.ressentir("lance");
+      for (const b of this.la) if (b !== a) this.vie.plusTard(b, b.c.delai(.6), () => { b.perso.prendre(b.c.malice > .6 ? "rire" : "surpris", 1200); b.perso.mimer("joues", 1200); });
+      return this.tourner();
+    }
+    p.vh = Math.max(p.vh, 1);
+    setTimeout(() => this.rappeler(a, 130), 700 + a.c.patience * 900);
+    if (p.hauteur > 25) son("chute");
+    if (p.hauteur < 4) p.oublier();
+    this.tourner();
   }
 
   atterri(a, choc) {
@@ -407,7 +464,7 @@ export class Scene {
     if (!a.lache || choc < 60) return;
     a.lache = false;
     this.poussiere(a);
-    a.perso.prendre(choc > 330 ? "etourdi" : "rire", 1500);
+    a.perso.prendre(choc > 330 && a.c.cle !== "zen" ? "etourdi" : { grognon: "vexe", timide: "gene", star: "vexe", zen: "serein", pile: "fou" }[a.c.cle] || "rire", 1500);
     this.surSurprise?.("envol");
     for (const b of this.la) if (b !== a) { b.perso.prendre("rire", 1200); b.perso.sauter(110); }
   }
@@ -418,11 +475,19 @@ export class Scene {
     this.poussiere(a);
     son("choc");
     a.lache = false;
-    p.prendre("etourdi", 1500);
+    this.vie.deranger(a);
+    p.prendre(a.c.cle === "zen" ? "serein" : "etourdi", 1500);
     p.tasser(3);
     this.surSurprise?.("vol");
-    for (const b of this.la) if (b !== a) { b.perso.prendre("rire", 1500); b.perso.mimer(Math.random() < .5 ? "applaudir" : "ventre", 1500); }
-    setTimeout(() => { if (p.jet || p.tenu) return; p.prendre("boude", 1400); p.mimer("hanches", 700); this.rappeler(a, 120); }, 1550);
+    for (const b of this.la) if (b !== a) this.vie.plusTard(b, b.c.delai(), () => { b.perso.prendre(b.c.coeur > .75 ? "peur" : "rire", 1500); b.perso.mimer(b.c.coeur > .75 ? "joues" : Math.random() < .5 ? "applaudir" : "ventre", 1500); });
+    this.vie.plusTard(a, 1550, () => { // ce qu'il en pense
+      const [humeur, geste, mot] = { pile: ["fou", "lever", "encore !"], farceur: ["fou", "ventre", "encore !"], grognon: ["vexe", "hanches", "plus jamais"], star: ["vexe", "essuyer", "ma coque !"], timide: ["peur", "yeux", null], zen: ["serein", "jointes", "joli vol"], reveur: ["etoiles", "joues", "j'ai volé ?"], curieux: ["etoiles", "menton", "intéressant"] }[a.c.cle];
+      p.prendre(humeur, 1500);
+      p.mimer(geste, 1200);
+      if (mot) this.dit(a, mot);
+      if (a.c.cle === "grognon") setTimeout(() => { if (!p.tenu && !p.jet) { p.retourner(true); setTimeout(() => p.retourner(false), 1800); } }, 1200);
+      setTimeout(() => this.rappeler(a, 120), a.c.cle === "pile" ? 500 : 1500);
+    });
   }
   // Chacun chez soi : on range les accessoires et on rentre à sa place.
   rappeler(a, vitesse = 300) { if (!a.perso.tenu && !a.perso.jet && a.perso.route.but !== 0) a.perso.marcher(0, vitesse); }
@@ -438,11 +503,7 @@ export class Scene {
     }
     if (n === 1 && t - (a.dernierToc || 0) > 900) { a.dernierToc = t; this.surGeste?.(a.id, "toc"); }
     if (n >= 6) { a.tapes = []; return this.etourdir(a); }
-    son(n < 3 ? "boing" : "rire");
-    p.prendre(["content", "rire", "surpris", "malin", "boude"][n - 1], 1100);
-    p.mimer(["saluer", "ventre", "joues", "frotter", "hanches"][n - 1], 1000);
-    p.sauter(170 + n * 18);
-    p.secouer(hasard(-1, 1) > 0 ? 120 : -120);
+    this.vie.taper(a, n);
   }
 
   etourdir(a) {
@@ -465,11 +526,16 @@ export class Scene {
   async caresser(a, geste) {
     geste.caresse = true;
     this.surSurprise?.("ronron");
+    a.c.ressentir("caresse");
+    this.vie.deranger(a);
     this.surGeste?.(a.id, "coeur");
     son("coeur");
     a.perso.appuyer(false);
-    a.perso.prendre("amoureux", 60000);
+    const farouche = a.c.cle === "grognon" || a.c.cle === "timide"; // il se laisse faire, mais pas tout de suite
+    a.perso.prendre(farouche ? "gene" : "amoureux", farouche ? 1300 : 60000);
     for (let i = 0; !geste.fini && i < 60; i++) {
+      if (farouche && i === 4) a.perso.prendre("amoureux", 60000);
+      if (i % 8 === 7) a.c.ressentir("caresse");
       a.perso.secouer(i % 2 ? 46 : -46);
       this.coeur(a.px + hasard(-24, 24) * this.echelle, this.y - a.perso.haut * this.echelle * .8);
       await attendre(300);
@@ -503,65 +569,13 @@ export class Scene {
     if (!this.acteurs.size) return;
     this.bille.poser(...this.placeBalle(this.balle.chez));
     this.suivreBouton();
-    this.regarder();
+    this.tourner();
   }
   // Le bouton suit la balle. Quand elle vole vers nous, il l'attend déjà à sa place : on peut la reprendre de volée.
   suivreBouton() {
     const { bille, bouton } = this, [x, y] = bille.mode === "vol" ? this.placeBalle(this.balle.chez) : [bille.x, bille.y];
     bouton.style.left = x + "px";
     bouton.style.top = y + "px";
-  }
-  get teteLibre() { // un troisième, entre les deux, pour une passe de la tête
-    const v = this.passe, c = v && this.la.find(a => a.id !== v.de && a.id !== v.vers);
-    return c ? { id: c.id, x: c.px, y: this.y - (c.perso.haut + c.perso.jambes) * this.echelle - 11 } : null;
-  }
-
-  lancerBalle(de, vers) {
-    const a = this.acteurs.get(de), b = this.acteurs.get(vers), sens = b.x > a.x ? 1 : -1;
-    this.activer();
-    if (this.theatre.piece) this.theatre.couper();
-    this.la.forEach(c => this.rappeler(c));
-    this.bille.chauffer(this.balle.serie);
-    if (calme.matches) return this.poserBalle();
-    this.passe = { de, vers };
-    const [bx] = this.placeBalle(vers), nom = this.derniereFigure = figure(this.balle, this.teteLibre), arrivee = { x: bx, y: this.y - 52 * this.echelle };
-    if (nom === "smash") arrivee.y = this.bille.sol;
-    const main = p => { p.mimer("tenir", 120, [(this.bille.x - a.px) / this.echelle, 14, sens]); setTimeout(() => p.mimer("lever", 380), 110); };
-    main(a.perso);
-    this.elan(a.perso, sens);
-    this.bille.lancer(nom, { x: this.bille.x, y: this.bille.y }, arrivee, borner(this.balle.delai / 2.7, .42, 1), v => this.attraper(b, v, sens));
-    const d = this.bille.vol?.duree || 500, point = [(bx - b.x) / this.echelle, 50, -sens];
-    b.perso.prendre(nom === "smash" ? "peur" : nom === "ralenti" ? "surpris" : "gourmand", d);
-    setTimeout(() => b.perso.mimer("pretes", d * .5 + 160, point), d * .5);
-    for (const c of this.la) if (c !== a && c !== b) c.perso.prendre("curieux", d + 300);
-    this.suivreBouton();
-  }
-  attraper(b, v, sens) {
-    const p = b.perso;
-    this.passe = null;
-    this.ralentir(false);
-    if (v.nom === "smash") {
-      this.trembler();
-      for (const c of this.la) { c.perso.sauter(c === b ? 330 : 240); c.perso.prendre(c === b ? "etourdi" : "surpris", 900); }
-    } else {
-      p.prendre(v.nom === "cloche" ? "content" : "etoiles", 900);
-      p.sauter(120);
-      p.secouer(sens * 90);
-    }
-    son("rebond");
-    this.suivreBouton();
-  }
-  coupDeTete() {
-    const c = this.acteurs.get(this.bille.vol?.o.tete?.id);
-    if (c) this.touchee(c, 420);
-  }
-  touchee(a, force = 260) {
-    const p = a.perso;
-    p.tasser(1.2 + force * .003);
-    p.secouer(hasard(-90, 90));
-    p.prendre(force > 520 ? "etourdi" : "rire", 900);
-    this.etincelles(a.px, this.y - p.haut * this.echelle, 5);
-    son("boing");
   }
 
   // Attraper la balle et la lancer. Un simple toucher fait une passe ; pendant l'échange, il part tout de suite.
@@ -571,38 +585,42 @@ export class Scene {
       e.preventDefault();
       this.activer();
       if (e.button || bouton.hidden) return;
-      if (calme.matches || this.solo || this.bille.mode === "vol" || this.balle.serie > 0 && this.finJeu > performance.now()) return this.frapper();
+      if (calme.matches || this.solo || this.bille.mode === "vol" || this.balle.serie > 0 && this.finJeu > performance.now()) return this.frapper(e);
       if (this.theatre.piece) this.theatre.couper();
       bouton.setPointerCapture(e.pointerId);
       const c = this.hote.getBoundingClientRect();
       prise = { x: e.clientX, y: e.clientY, c, suite: [{ x: e.clientX - c.left, y: e.clientY - c.top, t: performance.now() }] };
+      this.terrain.oublier();
       this.bille.regard(true, 0, -.6);
       this.bille.vEcrase += 3;
       this.tourner();
     });
     bouton.addEventListener("pointermove", e => {
       if (!prise) return;
-      const b = this.bille, t = performance.now(), x = borner(e.clientX - prise.c.left, 10, this.hote.clientWidth - 10), y = borner(e.clientY - prise.c.top, 10, b.sol);
+      const b = this.bille, t = performance.now(), x = borner(e.clientX - prise.c.left, 11, this.hote.clientWidth - 11), y = borner(e.clientY - prise.c.top, 10, b.sol);
       if (!prise.tient && Math.hypot(e.clientX - prise.x, e.clientY - prise.y) < 9) return;
-      if (!prise.tient) { prise.tient = true; b.mode = "main"; this.la.forEach(a => { a.perso.prendre("curieux", 6000); a.perso.mimer("pretes", 6000); }); }
+      if (!prise.tient) { // chacun se prépare à sa façon
+        prise.tient = true;
+        for (const a of this.la) this.vie.plusTard(a, a.c.delai(), () => { if (b.mode !== "main") return; const chaud = a.c.nerf * .5 + a.c.audace * .5; a.perso.prendre(a.c.cle === "timide" ? "peur" : a.c.cle === "grognon" ? "doute" : chaud > .6 ? "gourmand" : "attentif", 6000); if (chaud > .35) a.perso.mimer("pretes", 6000); });
+      }
       prise.suite = [...prise.suite.filter(p => t - p.t < 90), { x, y, t }];
-      const v = prise.suite[0];
-      b.vite = t > v.t && Math.hypot(x - v.x, y - v.y) / (t - v.t) > .45;
-      Object.assign(b, { x, y });
+      b.tenir(x, y);
+      const touche = b.vitesse > 420 && b.contre(); // agitée contre quelqu'un, elle le bouscule
+      if (touche) this.terrain.heurt(touche[0].acteur, b.vitesse * .45, touche[1].nx, touche[1].ny);
       this.suivreBouton();
-      this.regarder();
     });
     const lacher = (annule, e) => {
       const g = prise, b = this.bille;
       if (!g) return;
       prise = null;
       b.regard(false);
-      if (!g.tient) return annule ? undefined : this.frapper();
+      if (!g.tient) return annule ? undefined : this.frapper(e);
       // Un geste vif ne laisse que deux ou trois points : le départ et le relâcher comptent aussi.
       const t = performance.now(), d = g.suite.find(p => t - p.t < 110) || { x: e.clientX - g.c.left, y: e.clientY - g.c.top, t }, s = Math.max(16, t - d.t) / 1000;
       const vx = borner((e.clientX - g.c.left - d.x) / s, -2200, 2200), vy = borner((e.clientY - g.c.top - d.y) / s, -1500, 1800);
-      this.la.forEach(a => { a.perso.oublier(); a.perso.mime = null; });
-      b.lacher(vx, vy);
+      this.la.forEach(a => { a.no = (a.no || 0) + 1; a.perso.oublier(); a.perso.mime = null; });
+      b.lacher(vx, vy, borner(vx / 40, -30, 30));
+      this.terrain.convoiter();
       if (Math.hypot(vx, vy) > 420) { son("file"); this.surSurprise?.("lancer"); }
       const face = this.la.find(a => a.id !== this.moi);
       if (!annule && face && Math.sign(vx) === Math.sign(face.x - this.acteurs.get(this.moi).x) && Math.abs(vx) > 380) { this.bouton.hidden = true; this.surPasse?.(); } // lancée vers l'autre : c'est une passe
@@ -614,12 +632,13 @@ export class Scene {
   jouer(balle) {
     const avant = this.balle, moi = this.acteurs.get(this.moi);
     this.balle = balle;
+    if (balle.genre && balle.genre !== this.bille.genre) { this.bille.habiller(balle.genre); this.bille.vEcrase += 4; this.tourner(); }
     if (!this.acteurs.has(balle.chez)) return;
     const changee = avant.chez !== balle.chez || avant.serie !== balle.serie;
     if (changee && avant.chez !== balle.chez && this.acteurs.has(avant.chez) && this.xyBalle) {
       this.solo = null;
-      this.lancerBalle(avant.chez, balle.chez);
-    } else if (changee) this.poserBalle();
+      this.terrain.lancer(avant.chez, balle.chez);
+    } else if (changee && this.bille.mode !== "libre") this.poserBalle();
     const autres = this.la.some(a => a.id !== this.moi), aMoi = balle.chez === this.moi && autres;
     const seul = balle.chez === this.moi && !autres && !!moi?.present;
     if (!seul) this.solo = null;
@@ -646,13 +665,17 @@ export class Scene {
     son("tombe");
     this.bouton.classList.add("prenable");
     this.bille.chauffer(0);
-    for (const a of this.la) { a.perso.prendre(a.id === chez ? "triste" : serie > 4 ? "rire" : "surpris", 1700); if (a.id === chez) a.perso.tasser(1.6); }
+    for (const a of this.la) {
+      const a_lui = a.id === chez;
+      a.perso.prendre(a_lui ? { grognon: "vexe", star: "vexe", farceur: "rire", zen: "serein", timide: "gene" }[a.c.cle] || "triste" : a.c.malice > .6 && serie > 2 ? "rire" : a.c.coeur > .65 ? "triste" : "surpris", 1700);
+      if (a_lui) { a.perso.tasser(1.6); a.perso.mimer({ grognon: "croises", farceur: "epaules", zen: "jointes" }[a.c.cle] || "paume", 1200); }
+    }
     setTimeout(() => this.la.forEach(a => a.perso.chausser(false)), 1800);
     if (serie >= 5 && serie >= record) { this.couronne = performance.now() + 30000; setTimeout(() => this.confettis(36), 500); }
     this.accorder();
   }
 
-  frapper() {
+  frapper(e) {
     this.activer();
     if (this.bouton.hidden) return;
     if (this.la.some(a => a.id !== this.moi)) {
@@ -660,22 +683,25 @@ export class Scene {
       son("passe");
       return this.surPasse?.();
     }
-    this.jongler();
+    this.jongler(e?.clientX ? borner((e.clientX - this.hote.getBoundingClientRect().left - this.bille.x) / 14, -1, 1) : 0);
   }
 
   // Personne en face : on jongle. Plus on attend pour taper, plus la balle repart haut.
-  jongler() {
+  // cote : où on l'a touchée, de -1 à gauche à 1 à droite. Tapée à gauche, elle part à droite.
+  jongler(cote = 0) {
     const b = this.bille, [x0] = this.placeBalle(this.moi), s = this.solo ||= { n: 0 };
-    if (this.theatre.piece) this.theatre.couper();
+    this.theatre.couper();
+    this.terrain.oublier();
     s.n++;
     b.chauffer(s.n);
-    b.pesanteur = 820 + Math.min(s.n, 22) * 34;
-    b.lacher(hasard(-34, 34) + (x0 - b.x) * .7, -Math.sqrt(2 * b.pesanteur * Math.max(14, 126 - (b.sol - b.y))));
+    b.pesanteur = 760 + Math.min(s.n, 22) * 32;
+    const v = -Math.sqrt(2 * b.pesanteur * Math.max(18, 126 - (b.sol - b.y)));
+    b.lacher(-cote * 70 + (x0 - b.x) * .75 + hasard(-14, 14), v, -cote * 9);
     b.vEcrase += 5;
     son("passe");
     const p = this.perso(this.moi);
     p.prendre(s.n > 9 ? "etoiles" : "malin", 1500);
-    p.mimer("applaudir", 700);
+    p.mimer(s.n % 3 ? "applaudir" : "compter", 700);
     p.secouer(b.x < x0 ? 60 : -60);
     if (s.n === 10) { p.chausser(true); this.surSurprise?.("jongle"); }
     this.surJongle?.(s.n, false);
@@ -683,7 +709,7 @@ export class Scene {
   finirJongle() {
     const { n } = this.solo, p = this.perso(this.moi);
     this.solo = null;
-    this.bille.pesanteur = 1250;
+    this.bille.pesanteur = 0;
     this.bille.chauffer(0);
     son("tombe");
     p.prendre(n > 4 ? "rire" : "triste", 1500);
@@ -758,7 +784,10 @@ export class Scene {
 
   image(t) {
     this.boucle = null;
-    const dt = Math.min(.05, (t - (this.avant || t - 16)) / 1000), pas = Math.max(1, Math.ceil(dt * 120));
+    // Une respiration n'a pas besoin de 144 images par seconde. Tout le monde souffle : trente. Ça bouge : soixante.
+    const vite = this.bille.bouge || this.vols.length || this.debits.length || [...this.acteurs.values(), ...this.passants].some(x => x.perso.remue);
+    if (this.avant && t - this.avant < (vite ? 12 : 31)) return this.tourner();
+    const reel = Math.min(.05, (t - (this.avant || t - 16)) / 1000), dt = reel * this.tempo, pas = Math.max(1, Math.ceil(dt * 120));
     this.avant = t;
     for (const v of [...this.vols]) {
       const brut = borner((t - v.debut) / v.duree, 0, 1), k = brut + .06 * Math.sin(brut * 2 * Math.PI);
@@ -791,22 +820,26 @@ export class Scene {
         this.cadence.set(cle, t + s * 430);
       }
     }
-    const { bille } = this, roule = bille.bouge;
+    const { bille } = this;
+    // Au repos, elle ne bouge que si quelqu'un la bouscule : un corps qui vole ou qu'on traîne. Celui qui marche l'enjambe.
+    if (bille.mode === "pose" && !calme.matches) for (const a of this.la) {
+      const p = a.perso, d = p.demi * this.echelle + 14;
+      if (p.jet && Math.abs(a.px - bille.x) < d && p.hauteur * this.echelle < 30) { bille.lacher(p.jet.vx * .7 + Math.sign(bille.x - a.px) * 80, -Math.min(420, 160 + Math.abs(p.jet.vx) * .3)); son("choc"); }
+      else if (p.enRoute && !p.jet && !a.cherche && p.hauteur < 1 && Math.sign(p.route.v) === Math.sign(bille.x - a.px) && Math.abs(bille.x - a.px) < d + Math.abs(p.route.v) * .06 && Math.abs(p.route.but - p.route.x) > 20 && t > (a.enjambe || 0)) {
+        a.enjambe = t + 900;
+        if (a.c.adresse < .4 && Math.random() < .45) { p.trebucher(Math.sign(p.route.v)); p.prendre("surpris", 900); bille.lacher(p.route.v * 1.7, -190); son("chute"); }
+        else p.sauter(Math.min(330, 190 + Math.abs(p.route.v) * .25));
+      }
+    }
+    const roule = bille.bouge;
     if (roule) {
-      for (let i = 0; i < pas; i++) bille.pas(dt / pas, t - (pas - 1 - i) * dt * 1000 / pas);
+      for (let i = 0; i < pas; i++) { this.volumes = null; bille.pas(dt / pas, t - (pas - 1 - i) * dt * 1000 / pas); }
       bille.peindre();
       if (!this.bouton.hidden) this.suivreBouton();
     }
-    this.viser();
-    if (bille.mode === "pose" && !calme.matches) for (const a of this.la) { // il marche dessus : elle détale
-      const p = a.perso;
-      if (!p.enRoute || Math.abs(p.route.but - p.route.x) < 14 || Math.abs(a.px - bille.x) > p.demi * this.echelle * .8) continue;
-      const s = Math.sign(p.route.but - p.route.x);
-      bille.attend = 1.1;
-      bille.lacher(s * hasard(70, 150), -hasard(300, 390));
-      son("boing");
-      break;
-    }
+    this.volumes = null;
+    this.vie.viser(t);
+    for (const a of this.la) if (a.pendu) this.suspendre(a);
     let vivants = false;
     for (const { perso } of [...this.acteurs.values(), ...this.passants]) {
       if (!perso.vivant && !perso.reste) continue;
@@ -839,21 +872,15 @@ export class Scene {
     if (this.debits.length) this.tourner();
   }
 
-  // Les regards suivent ce qui vole ; au repos, la souris ou la balle.
+  // Un point à regarder, en coordonnées de la page : la souris, un doigt, un fichier qu'on promène. null : il n'y en a plus.
   regarder(point) {
-    if (point !== undefined) this.cible = point;
-    this.viser();
+    if (point) this.souris.bouger(...point); else this.souris.partir();
     this.tourner();
   }
-  viser() {
-    const vole = this.vols.at(-1)?.pos || (this.bille.mode !== "pose" ? this.xyBalle : null), t = performance.now(), vue = vole || this.cible || this.xyBalle;
-    if (!vue) return;
-    for (const a of this.acteurs.values()) {
-      const p = a.perso, [vx, vy] = !vole && a.coup?.fin > t ? a.coup.point : vue;
-      if (p.enRoute) continue; // il regarde où il marche
-      const dx = vx - a.px, dy = vy - (this.y + (p.oeilY - p.hauteur) * this.echelle), n = Math.hypot(dx, dy) || 1, f = Math.min(1, n / 90);
-      p.regarderVers(p.base === "dort" ? 0 : dx / n * f * p.amplitude, p.base === "dort" ? 2 : dy / n * f * p.amplitude * .8);
-    }
+  // Accroché au curseur par les mains : il pend, se balance, et marche à côté quand le curseur est trop bas.
+  suspendre(a) {
+    const p = a.perso, m = this.souris, e = this.echelle, [g, d] = p.bornes;
+    p.tenu = { x: borner((m.x - a.x) / e, g, d) - p.route.x, y: borner((this.y - m.y) / e - p.haut * 1.1 - 6, 0, 170) };
   }
 
   // Pendant qu'on écrit, notre appareil lit par-dessus l'épaule et bouge les lèvres.
@@ -863,8 +890,9 @@ export class Scene {
     a.coup = { point: vers, fin: performance.now() + 900 };
     a.perso.parler();
     if (this.theatre.piece) this.theatre.couper();
+    a.perso.asseoir(false);
     a.perso.mimer("taper", 700);
-    this.regarder();
+    this.tourner();
   }
   saliver(oui) {
     this.salive = oui;
@@ -927,17 +955,11 @@ export class Scene {
   }
   // Le nom de la figure, là où elle se passe.
   crier(texte, x) {
+    this.dessin.querySelectorAll(".cri").forEach(c => c.remove()); // dans un échange rapide, une seule annonce à la fois
     const t = svg("text", { class: "cri", "text-anchor": "middle" }), y = this.ciel + (this.y - this.ciel) * .36, l = this.hote.clientWidth;
     t.textContent = texte;
     x = borner(x, 60, l - 60);
     this.poser(t, [{ transform: `translate(${x}px, ${y + 12}px) scale(.5) rotate(-7deg)`, opacity: 0 }, { transform: `translate(${x}px, ${y}px) scale(1.08) rotate(-3deg)`, opacity: 1, offset: .22 }, { transform: `translate(${x}px, ${y}px) rotate(-3deg)`, opacity: 1, offset: .72 }, { transform: `translate(${x}px, ${y - 8}px) rotate(-3deg)`, opacity: 0 }], { duration: 950, easing: "ease-out" });
-  }
-  ouvrirPortails(ou, duree, [ferme, ouvre]) {
-    ou.forEach((p, i) => {
-      const debut = i ? duree * (ouvre - .2) : 0, vie = i ? duree * .62 : duree * (ferme + .16);
-      const g = svg("g", { class: "portail p" + i }, svg("g", { class: "tourbillon" }, svg("ellipse", { rx: 27, ry: 27 }), svg("ellipse", { rx: 18, ry: 18 }), svg("path", { d: FORMES.spirale, transform: "scale(3.900)" })));
-      this.poser(g, [{ transform: `translate(${p.x}px, ${p.y}px) scale(0, .2)`, opacity: 0 }, { transform: `translate(${p.x}px, ${p.y}px) scale(.62, 1.1)`, opacity: 1, offset: .22 }, { transform: `translate(${p.x}px, ${p.y}px) scale(.62, 1)`, opacity: 1, offset: .82 }, { transform: `translate(${p.x}px, ${p.y}px) scale(0, 1.3)`, opacity: 0 }], { delay: debut, duration: vie, easing: "ease-out" });
-    });
   }
   viserCible(x, duree) {
     if (calme.matches) return;
@@ -954,10 +976,12 @@ export class Scene {
     const c = svg("circle", { r: 9, fill: "none", stroke: "#fff", "stroke-width": 1.8 });
     this.poser(c, [{ transform: `translate(${x}px, ${y}px) scale(.3)`, opacity: .9 }, { transform: `translate(${x}px, ${y}px) scale(2.6)`, opacity: 0 }], { duration: 480, easing: "ease-out" });
   }
-  ralentir(oui, duree = 0) {
-    this.hote.classList.toggle("lent", oui);
+  // Le temps lui-même ralentit : la balle, les corps, tout.
+  ralentir(tempo) {
+    this.tempo = tempo;
+    this.hote.classList.toggle("lent", tempo < 1);
     clearTimeout(this.finLent);
-    if (oui) this.finLent = setTimeout(() => this.ralentir(false), duree);
+    if (tempo < 1) this.finLent = setTimeout(() => this.ralentir(1), 1500);
   }
   trembler() {
     this.hote.classList.remove("secousse");
@@ -1000,15 +1024,6 @@ export class Scene {
 
   // ---------------------------------------------------------- le ciel
 
-  // Chaque étoile attrapée reste accrochée ici, toujours à la même place.
-  semer() {
-    const l = this.hote.clientWidth, alea = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
-    try { this.attrapees = Math.min(80, +localStorage.getItem("etoiles") || 0); } catch { this.attrapees ||= 0; }
-    const lieu = (i, k) => `translate(${(l * (.03 + .94 * alea(i, k))).toFixed(1)} ${(8 + (this.y - 78) * alea(i, k + 1)).toFixed(1)})`;
-    this.voute.replaceChildren(
-      ...Array.from({ length: l > 700 ? 34 : 18 }, (_, i) => svg("circle", { transform: lieu(i, 1), r: .6 + alea(i, 5) * .7, fill: "#fff", class: "astre", style: `animation-delay:${-alea(i, 6) * 5}s` })),
-      ...Array.from({ length: this.attrapees }, (_, i) => svg("g", { transform: lieu(i + 100, 3) }, svg("path", { d: FORMES.etoile, fill: "#ffe48a", class: "astre mien", style: `animation-delay:${-alea(i, 9) * 5}s` }))));
-  }
   filer() {
     const l = this.hote.clientWidth, sens = Math.random() < .5 ? 1 : -1, x = sens > 0 ? hasard(-20, l * .4) : hasard(l * .6, l + 20), y = hasard(4, 34), d = hasard(170, 300) * sens;
     const etoile = svg("g", { class: "filante" }, svg("path", { d: `M0 0L${-54 * sens} -19`, stroke: "#fff3c4", "stroke-width": 2.2, "stroke-linecap": "round", opacity: .45 }), svg("path", { d: FORMES.etoile, fill: "#ffe48a" }), svg("circle", { r: 30, fill: "transparent" }));
@@ -1017,8 +1032,8 @@ export class Scene {
       const m = new DOMMatrix(getComputedStyle(etoile).transform);
       etoile.remove();
       this.gerbe(m.e, m.f, ["#ffe48a", "#fff"], 16, 46);
-      try { localStorage.setItem("etoiles", this.attrapees + 1); } catch { this.attrapees++; }
-      this.semer();
+      try { localStorage.setItem("etoiles", this.voute.attrapees + 1); } catch { this.voute.attrapees++; }
+      this.voute.semer();
       son("trouve");
       this.la.forEach(a => { a.perso.prendre("etoiles", 1700); a.perso.sauter(200); });
       this.surSurprise?.("etoile");
@@ -1120,7 +1135,7 @@ export class Scene {
     perso.reveiller = () => this.tourner();
     this.passants.add(n);
     this.troupe.append(g);
-    perso.route.x = perso.route.but = -110;
+    perso.placer(-110);
     perso.prendre("curieux", 1e6);
     perso.marcher(calme.matches ? 0 : 25, 90).then(() => {
       if (this.visiteur !== n) return;
@@ -1136,8 +1151,10 @@ export class Scene {
   // ---------------------------------------------------------- textes
 
   dire(titre, detail = "") {
-    if (this.titre.textContent !== titre) this.titre.textContent = titre;
+    const vide = !this.titre.textContent;
+    if (this.titre.textContent !== titre) { this.titre.textContent = titre; this.titreChange = performance.now(); }
     if (this.detail.textContent !== detail) this.detail.textContent = detail;
+    if (vide && titre) this.voute.placer();
   }
   annoncer(titre, detail) {
     this.annonceur.replaceChildren(svg("svg", { viewBox: "-6 -6 12 12", "aria-hidden": "true" }, svg("path", { d: FORMES.etoile })), el("strong", {}, titre), " ", detail);

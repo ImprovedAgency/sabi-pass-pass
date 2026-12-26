@@ -53,12 +53,14 @@ INSTALLE = ICI / "installe.json"  # posé par l'installateur : la conversation e
 DONNEES = Path(os.environ.get("SPP_DONNEES") or (json.loads(INSTALLE.read_text("utf-8"))["donnees"] if INSTALLE.is_file() else ICI / "data"))
 ENVOIS = DONNEES / "envois"
 FICHIER_ETAT = DONNEES / "etat.json"
-RECUS = Path(os.environ.get("SPP_RECUS", Path.home() / "Downloads" / "iPhone"))
+RECUS = RECUS_ORIGINE = Path(os.environ.get("SPP_RECUS", Path.home() / "Downloads" / "iPhone"))
 
 MAX_MESSAGES = 300
 TIC = 10
 TICS_AVANT_ARRET = 18  # 3 minutes sans fenêtre ouverte ni transfert
 COULEURS = ("corail", "menthe", "ciel", "rose", "ambre", "violet")
+CARACTERES = ("pile", "reveur", "curieux", "timide", "farceur", "grognon", "star", "zen")  # les mêmes que dans ecrans/caractere.js
+BALLES = ("basket", "foot", "plage", "super")  # les mêmes que dans ecrans/physique.js
 LENT = 1.5e6  # octets/s : en dessous, on propose la liaison directe
 SILENCE_SOIR = int(os.environ.get("SPP_SILENCE", 60))  # la copie du soir est finie quand plus rien n'arrive depuis ce délai
 RETARD_SOIR = 50 * 3600  # deux soirs sans copie : on le signale
@@ -92,7 +94,12 @@ class Etat:
         self.fil = lu.get("fil", [])
         # jpg : convertir les photos HEIC à l'arrivée. rangement : "", "jour" ou "appareil", un sous-dossier pour chacun.
         # fond : rester prêt sans fenêtre, et démarrer avec Windows. exports : le dossier de l'envoi automatique, ou rien.
-        self.reglages = {"jpg": False, "rangement": "", "fond": False, "exports": None, **lu.get("reglages", {})}
+        # reception : le dossier choisi pour ce qui arrive, ou rien. caractere : celui du PC. balle : laquelle est en jeu.
+        self.reglages = {"jpg": False, "rangement": "", "fond": False, "exports": None, "reception": "", "caractere": "grognon", "balle": "basket", **lu.get("reglages", {})}
+        self.placer_reception()
+        for a in self.appareils.values():
+            if a.get("caractere") not in CARACTERES:
+                a["caractere"] = self.caractere_libre()
         self.bilan = lu.get("bilan") or self.premier_bilan()
         self.conversions = set()  # fichiers HEIC en train de devenir des JPG
         self.atelier = asyncio.Semaphore(2)  # deux photos à la fois, pour ne pas étouffer le PC
@@ -256,6 +263,29 @@ class Etat:
 
     # --- appareils
 
+    def caractere_libre(self, sauf=None):
+        """Un caractère au hasard, parmi ceux que personne n'a encore."""
+        pris = [self.reglages["caractere"], *(a.get("caractere") for a in self.appareils.values())]
+        restent = [c for c in CARACTERES if c != sauf]
+        rare = min(pris.count(c) for c in restent)
+        return secrets.choice([c for c in restent if pris.count(c) == rare])
+
+    def changer_caractere(self, qui, cle):
+        """qui : « pc » ou un appareil. Une clé vide : un autre au hasard."""
+        fiche = self.reglages if qui == "pc" else self.appareils.get(qui)
+        if fiche is None or cle not in ("", *CARACTERES):
+            raise web.HTTPNotFound(text="Ce personnage n'est plus là.")
+        fiche["caractere"] = cle or self.caractere_libre(fiche.get("caractere"))
+        self.enregistrer()
+        self.vif_change()
+        return fiche["caractere"]
+
+    def placer_reception(self):
+        """Où arrivent les fichiers. Si le dossier choisi a disparu, on revient au dossier habituel sans oublier le choix."""
+        global RECUS
+        voulu = self.reglages["reception"]
+        RECUS = Path(voulu) if voulu and Path(voulu).is_dir() else RECUS_ORIGINE
+
     def accueillir(self, qui, genre):
         a = self.appareils.get(qui)
         if a is None:
@@ -264,7 +294,7 @@ class Etat:
             nom = next(n for n in [base, *(f"{base} {i}" for i in range(2, 999))] if n not in pris)
             utilisees = [x["couleur"] for x in self.appareils.values()]
             couleur = min(COULEURS, key=utilisees.count)
-            a = self.appareils[qui] = {"nom": nom, "genre": genre if genre in ("ipad", "android") else "iphone", "couleur": couleur}
+            a = self.appareils[qui] = {"nom": nom, "genre": genre if genre in ("ipad", "android") else "iphone", "couleur": couleur, "caractere": self.caractere_libre()}
             for m in self.fil:
                 if m["de"] == "pc" and not m["pour"]:
                     m["pour"] = [qui]
@@ -554,7 +584,7 @@ def decrire_appareil(etat, qui):
     a = etat.appareils[qui]
     tel, pc = etat.debit("tel", qui), etat.debit("pc", qui)
     return {
-        "id": qui, "nom": a["nom"], "genre": a["genre"], "couleur": a["couleur"], "vu": a["vu"],
+        "id": qui, "nom": a["nom"], "genre": a["genre"], "couleur": a["couleur"], "caractere": a["caractere"], "vu": a["vu"],
         "raccourci": a.get("raccourci", False), "recevoir": a.get("recevoir", False), "guide": etat.guide_de(qui), "soir": etat.soir_de(qui),
         "present": etat.present(qui), "liaison": etat.liaison_de(qui), "versTel": round(tel), "versPc": round(pc),
         "resteTel": etat.restant("tel", qui) / tel if tel else None,
@@ -564,17 +594,18 @@ def decrire_appareil(etat, qui):
 
 def decrire_vif(etat, liaison, coffre, exports, qui=None):
     balle = {"chez": etat.balle["chez"], "serie": etat.balle["serie"], "record": etat.record,
-             "reste": round(etat.reste_balle(), 2), "delai": etat.delai(), "coup": etat.balle.get("coup", 0)}
+             "reste": round(etat.reste_balle(), 2), "delai": etat.delai(), "coup": etat.balle.get("coup", 0),
+             "genre": etat.reglages["balle"]}
     recus = {i: sum(d["blocs"].values()) for i, d in etat.depots.items()}
     if qui is not None:
-        return {"moi": decrire_appareil(etat, qui), "balle": balle, "fenetre": etat.fenetres > 0, "boite": coffre.decrire(), "fond": etat.reglages["fond"],
+        return {"moi": decrire_appareil(etat, qui), "balle": balle, "fenetre": etat.fenetres > 0, "boite": coffre.decrire(), "fond": etat.reglages["fond"], "caracterePc": etat.reglages["caractere"],
                 "progres": {i: n for i, n in recus.items() if etat.trouver(i)[0]["de"] == qui}}
     servis = {}
     for (a, i), blocs in etat.servis.items():
         servis.setdefault(i, {})[a] = sum(blocs.values())
     return {"appareils": [decrire_appareil(etat, a) for a in etat.appareils], "balle": balle,
             "progres": recus, "servis": servis, "conseil": etat.conseil, "liaison": liaison.decrire(), "boite": coffre.decrire(),
-            "reglages": etat.reglages, "bilan": etat.bilan, "demandes": etat.entree.decrire(), "exports": exports.decrire()}
+            "reglages": etat.reglages, "reception": {"chemin": str(RECUS), "origine": RECUS == RECUS_ORIGINE}, "bilan": etat.bilan, "demandes": etat.entree.decrire(), "exports": exports.decrire()}
 
 
 def servir_ecran(nom):
@@ -747,6 +778,10 @@ async def tel_ici(request):
 
 async def tel_texte(request):
     return await poster_texte(request, request["qui"])
+
+
+async def tel_caractere(request):
+    return web.json_response({"caractere": request.app[ETAT].changer_caractere(request["qui"], (await request.json()).get("cle"))})
 
 
 async def tel_nom(request):
@@ -1369,12 +1404,50 @@ async def pc_reglages(request):
         etat.reglages["jpg"] = bool(demande["jpg"])
     if demande.get("rangement") in ("", "jour", "appareil"):
         etat.reglages["rangement"] = demande["rangement"]
+    if demande.get("balle") in BALLES:
+        etat.reglages["balle"] = demande["balle"]
     if "fond" in demande:
         etat.reglages["fond"] = bool(demande["fond"])
         veille.demarrer_avec_windows(etat.reglages["fond"])
     etat.enregistrer()
     etat.vif_change()
     return web.json_response(etat.reglages)
+
+
+async def pc_caractere(request):
+    demande = await request.json()
+    return web.json_response({"caractere": request.app[ETAT].changer_caractere(demande.get("id"), demande.get("cle"))})
+
+
+async def pc_reception(request):
+    """Choisir où arrivent les fichiers. Ceux qui sont déjà là restent où ils sont."""
+    etat, coffre, demande = request.app[ETAT], request.app[BOITE], await request.json()
+    dossier = ""
+    if demande.get("quoi") == "parcourir":
+        dossier = await asyncio.to_thread(veille.choisir_dossier, "Le dossier où arrivent les fichiers", str(RECUS))
+        if not dossier:
+            return web.json_response({"ok": False})
+        dossier, suivi = Path(dossier), (etat.reglages["exports"] or {}).get("dossier")
+        if dossier == DONNEES or DONNEES in dossier.parents:
+            raise web.HTTPConflict(text="C'est le dossier où l'appli range ses propres données. Choisis-en un autre.")
+        if suivi and (dossier == Path(suivi) or dossier in Path(suivi).parents):
+            raise web.HTTPConflict(text="Ce dossier part déjà tout seul vers tes téléphones. Choisis-en un autre, sinon ce qui arrive repartirait aussitôt.")
+        essai = dossier / f".{secrets.token_hex(6)}.partiel"
+        try:
+            essai.touch()
+            essai.unlink()
+        except OSError:
+            raise web.HTTPConflict(text="Windows ne laisse pas écrire dans ce dossier. Choisis-en un autre.") from None
+    if etat.depots or etat.occupe():  # demandé après le choix : la fenêtre de Windows a pu rester ouverte longtemps
+        raise web.HTTPConflict(text="Un fichier est en train de passer. Change de dossier quand il est arrivé.")
+    if coffre.ouverte:
+        raise web.HTTPConflict(text="La boîte à médias est ouverte. Ferme-la d'abord, puis change de dossier.")
+    etat.reglages["reception"] = str(dossier) if dossier and dossier != RECUS_ORIGINE else ""
+    etat.placer_reception()
+    coffre.recus = RECUS
+    etat.enregistrer()
+    etat.vif_change()
+    return web.json_response({"ok": True})
 
 
 # --- l'envoi automatique d'un dossier
@@ -1709,6 +1782,7 @@ def fabriquer_apps(etat, liaison, coffre, exports):
         web.post("/t/{code}/ici", tel_ici),
         web.post("/t/{code}/texte", tel_texte),
         web.post("/t/{code}/nom", tel_nom),
+        web.post("/t/{code}/caractere", tel_caractere),
         web.post("/t/{code}/passe", tel_passe),
         web.post("/t/{code}/geste", tel_geste),
         web.post("/t/{code}/guide", tel_guide),
@@ -1745,6 +1819,8 @@ def fabriquer_apps(etat, liaison, coffre, exports):
         web.get("/api/fichier/{id}", pc_fichier),
         web.post("/api/convertir", pc_convertir),
         web.post("/api/reglages", pc_reglages),
+        web.post("/api/caractere", pc_caractere),
+        web.post("/api/reception", pc_reception),
         web.get("/api/exports", pc_propositions),
         web.post("/api/exports", pc_exports),
         web.post("/api/texte", pc_texte),

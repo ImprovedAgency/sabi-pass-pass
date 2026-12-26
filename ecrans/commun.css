@@ -5,7 +5,11 @@
 @font-face { font-family: "Inter"; src: url("inter.woff2") format("woff2-variations"); font-weight: 100 900; font-display: swap; }
 
 @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
-@property --horizon { syntax: "<color>"; inherits: true; initial-value: #1d1947; }
+@property --c-haut { syntax: "<color>"; inherits: true; initial-value: #0d0b24; }
+@property --c-milieu { syntax: "<color>"; inherits: true; initial-value: #17143f; }
+@property --c-bas { syntax: "<color>"; inherits: true; initial-value: #2a2463; }
+@property --c-sol1 { syntax: "<color>"; inherits: true; initial-value: #211d52; }
+@property --c-sol2 { syntax: "<color>"; inherits: true; initial-value: #131130; }
 
 :root {
   color-scheme: light dark;
@@ -68,14 +72,14 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
 
 
 /* ============ La scène ============ */
-.scene { position: relative; flex: none; overflow: hidden; color: #fff; background: linear-gradient(var(--nuit), var(--horizon)); transition: --horizon 3s; user-select: none; -webkit-user-select: none; }
+.scene { position: relative; flex: none; overflow: hidden; color: #fff; background: linear-gradient(var(--c-haut), var(--c-milieu) 56%, var(--c-bas) 86%); transition: --c-haut 2.5s, --c-milieu 2.5s, --c-bas 2.5s, --c-sol1 2.5s, --c-sol2 2.5s; user-select: none; -webkit-user-select: none; }
 .scene > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .scene .halo { opacity: 0; transition: opacity .9s; }
 .scene .eveille .halo { opacity: 1; }
 .scene .trajet { fill: none; stroke: var(--vif); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: .1 9; opacity: 0; transition: opacity .6s; }
 .scene .trajet.la { opacity: .55; }
 .scene .trajet.actif { opacity: 1; }
-.scene .plaque { fill: #cfcbf0; font: 500 12.5px var(--corps); text-anchor: middle; transition: fill .2s; }
+.scene .plaque { fill: #fff; fill-opacity: .92; font: 500 12.5px var(--corps); text-anchor: middle; transition: fill .2s; }
 .app { transition: opacity .6s; touch-action: none; }
 .app.eveille { cursor: grab; }
 .app.eveille:active { cursor: grabbing; }
@@ -127,16 +131,12 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
 .flash { position: absolute; inset: 0; z-index: 2; background: #fff; pointer-events: none; }
 .vapeur { fill: none; stroke: #fff; stroke-width: 1.3; stroke-linecap: round; opacity: 0; animation: vapeur 1.8s ease-in-out infinite; }
 @keyframes vapeur { from { transform: translateY(5px); opacity: 0; } 40% { opacity: .6; } to { transform: translateY(-5px); opacity: 0; } }
-.aile { transform-origin: 0 0; animation: battre .13s ease-in-out infinite alternate; }
-@keyframes battre { from { transform: scaleX(1); } to { transform: scaleX(.25); } }
+.aile { transform-origin: 0 0; animation: ailes .13s ease-in-out infinite alternate; }
+@keyframes ailes { from { transform: scaleX(1); } to { transform: scaleX(.25); } }
 .anneau { transform-box: fill-box; transform-origin: 50% 50%; }
 .cri { fill: #fff; font: 700 19px var(--titre); paint-order: stroke; stroke: rgb(20 12 60 / .75); stroke-width: 5; stroke-linejoin: round; }
 .mire { fill: none; stroke: #ff5d7d; stroke-width: 2; }
-.portail { fill: rgb(90 60 255 / .3); stroke: #8fe3ff; stroke-width: 2.4; }
-.portail.p1 { fill: rgb(255 120 60 / .3); stroke: #ffb36b; }
-.portail path { fill: none; stroke-width: .9; }
-.tourbillon { animation: tourner .7s linear infinite; }
-@keyframes tourner { to { transform: rotate(360deg); } }
+.mouche { animation: ailes .06s linear infinite alternate; }
 .toucher.prenable { cursor: grab; }
 .toucher.prenable:active { cursor: grabbing; }
 .scene::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .22s; background: radial-gradient(ellipse at 50% 45%, transparent 34%, rgb(4 2 20 / .78)); }
@@ -157,22 +157,32 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
 @keyframes battre { from { transform: scale(.88); } to { transform: scale(1.12); } }
 @keyframes vaciller { from { transform: scaleY(.86); } to { transform: scaleY(1.1); } }
 
-/* Le ciel suit l'heure ; seul l'horizon change, pour que les textes restent lisibles. */
-.scene.aube { --horizon: #44305f; }
-.scene.jour { --horizon: #25246a; }
-.scene.soir { --horizon: #46204f; }
-.scene.nuit { --horizon: #1a1645; }
-.scene.dodo { --horizon: #0f0d26; }
+/* Le ciel suit l'heure : ses couleurs viennent de ciel.js. Tout ce qui y bouge glisse sans repeindre la scène. */
+.scene.dodo { --c-haut: #08071a !important; --c-milieu: #0d0b26 !important; --c-bas: #171338 !important; --c-sol1: #14112f !important; --c-sol2: #0c0a20 !important; --c-mont1: #131031 !important; --c-mont2: #100d2a !important; --c-voile: .06 !important; --c-etoiles: 1 !important; }
+.voute, .voute > * { position: absolute; inset: 0; pointer-events: none; }
+.voute { overflow: hidden; transition: opacity .6s; }
+.voute .astres { opacity: var(--c-etoiles, 0); transition: opacity 2.5s; }
+.voute .astres svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.voute .fixes { opacity: .6; }
+.voute .soleil, .voute .lune { inset: 0 auto auto 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; transition: transform 2.5s var(--sortie), opacity 1.5s; }
+.voute .soleil { width: 200px; height: 200px; margin: -100px 0 0 -100px; border-radius: 50%; background: radial-gradient(circle, #fff7d6 0 8.5%, #ffd968 9.500% 14.500%, rgb(255 221 130 / .42) 15.500%, rgb(255 214 120 / .14) 34%, transparent 62%); }
+.voute .lune { overflow: visible; filter: drop-shadow(0 0 14px rgb(255 233 176 / .35)); }
+.voute .monts { top: 0; bottom: auto; width: 100%; height: 58px; }
+.voute .monts path { transition: fill 2.5s; }
+.voute .m1 { fill: var(--c-mont1); }
+.voute .m2 { fill: var(--c-mont2); }
+.voute .nuages { opacity: var(--c-voile, .2); transition: opacity 2.5s; }
+.voute .nuages svg { position: absolute; left: 0; top: calc(var(--sous, 60px) + var(--k) * var(--champ, 60px)); fill: var(--c-nuage); opacity: var(--o); transition: fill 2.5s; animation: deriver var(--d) linear var(--r) infinite; will-change: transform; }
+@keyframes deriver { from { transform: translateX(-130px) scale(var(--g)); } to { transform: translateX(calc(100vw + 40px)) scale(var(--g)); } }
+.oiseaux svg { position: absolute; width: 15px; height: 10px; fill: none; stroke: #fff; stroke-opacity: .85; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; animation: voler var(--b) ease-in-out infinite alternate; }
+.voute > .oiseaux { inset: 0 auto auto 0; }
+@keyframes voler { from { transform: scaleY(1); } to { transform: scaleY(-.45); } }
+.voute > .luciole { inset: auto; width: 4px; height: 4px; border-radius: 50%; background: #ffe48a; box-shadow: 0 0 9px 3px rgb(255 228 138 / .55); opacity: 0; animation: luire 6.500s ease-in-out both; }
+@keyframes luire { 15% { opacity: .9; } 35% { opacity: .15; } 55% { opacity: .95; } 78% { opacity: .2; } 100% { opacity: 0; transform: translate(var(--x), var(--y)); } }
 .ciels { pointer-events: none; }
 .filante { pointer-events: auto; cursor: pointer; }
-.lune { opacity: 0; transition: opacity 2s; }
-.nuit .lune, .dodo .lune { opacity: .95; }
-.astre { opacity: .2; animation: scintiller 4.6s ease-in-out infinite; }
-.astre.mien { opacity: .8; }
-.nuit .astre, .dodo .astre { opacity: .55; }
-@keyframes scintiller { 50% { opacity: .08; } }
-.astre.mien { animation-name: briller; }
-@keyframes briller { 50% { transform: scale(1.22); opacity: 1; } }
+.voute .astre { opacity: .9; animation: scintiller 4.6s ease-in-out infinite; will-change: opacity; }
+@keyframes scintiller { 50% { opacity: .25; } }
 
 .neige, .piste { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .neige i { position: absolute; top: -8px; width: var(--t); height: var(--t); border-radius: 50%; background: #fff; animation: neiger var(--d) linear var(--r) infinite; }
@@ -185,7 +195,8 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
 @keyframes defiler { to { background-position: 7px 0, 0 0; } }
 .disco .piste { animation: teinter 3.84s linear infinite; }
 .disco .neige { opacity: 0; }
-.disco { --horizon: #3a1d66 !important; }
+.disco { --c-haut: #0f0d26 !important; --c-milieu: #251650 !important; --c-bas: #3a1d66 !important; --c-sol1: #2a1857 !important; --c-sol2: #150f33 !important; }
+.disco .voute { opacity: .14; }
 @keyframes teinter { to { filter: hue-rotate(360deg); } }
 
 .trouvaille { position: absolute; left: 50%; bottom: 12px; translate: -50% 14px; opacity: 0; width: max-content; max-width: calc(100% - 28px); text-align: center; padding: 7px 14px 7px 9px; border-radius: 999px; background: #fff; color: #5d5980; font-size: 13.5px; line-height: 1.3; white-space: nowrap; pointer-events: none; transition: opacity .25s, translate .5s var(--ressort); z-index: 3; }
@@ -193,9 +204,9 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
 .trouvaille strong { color: #1c1938; font-weight: 650; }
 .trouvaille.la { opacity: 1; translate: -50% 0; }
 
-.bulletin { position: absolute; left: 50%; translate: -50% 0; text-align: center; width: max-content; pointer-events: none; }
+.bulletin { text-shadow: 0 1px 12px rgb(12 16 60 / .4); position: absolute; left: 50%; translate: -50% 0; text-align: center; width: max-content; pointer-events: none; }
 .bulletin strong { display: block; font: 650 20px/1.15 var(--titre); letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
-.bulletin span { display: block; margin-top: 3px; font-size: 13.5px; line-height: 1.3; color: #bcb7e6; font-variant-numeric: tabular-nums; }
+.bulletin span { display: block; margin-top: 3px; font-size: 13.5px; line-height: 1.3; color: var(--c-texte, #bcb7e6); font-variant-numeric: tabular-nums; }
 
 /* La balle, quand elle est chez toi : on la touche pour la renvoyer. L'anneau montre le temps qui reste. */
 .toucher { touch-action: none; position: absolute; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; }
@@ -287,6 +298,41 @@ button.photo:hover img, button.photo:hover video { scale: 1.035; }
 .carnet li { display: flex; gap: 12px; align-items: baseline; padding: 9px 13px; border-radius: 13px; background: var(--creux); font-size: 14.5px; line-height: 1.4; color: var(--texte-2); }
 .carnet li strong { font-weight: 650; color: var(--texte); white-space: nowrap; }
 .carnet li.la { background: color-mix(in oklab, var(--balle) 26%, var(--surface)); }
+
+.choix-ligne small.ko { color: var(--alerte); }
+.r-actes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 5px; font-size: 14.5px; }
+.r-actes .lien:disabled { opacity: .5; cursor: progress; }
+.r-volume input { width: 170px; accent-color: #4a45d6; cursor: pointer; }
+
+/* Les coulisses : une petite scène, une fiche, huit têtes à choisir. */
+.co-plateau { position: relative; height: 176px; border-radius: 22px; overflow: hidden; background: linear-gradient(var(--c-haut), var(--c-milieu) 56%, var(--c-bas) 84%); transition: --c-haut 1s, --c-milieu 1s, --c-bas 1s, --c-sol1 1s, --c-sol2 1s; }
+.co-plateau > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.co-plateau .app { transition: opacity .35s; }
+.co-plateau .co-loin { opacity: .62; }
+.co-sol { fill: var(--c-sol1); }
+.co-rond { fill: #fff; opacity: .3; transition: transform .45s var(--ressort); }
+.co-boutons { position: absolute; inset: 0; display: flex; }
+.co-boutons button { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 3px 5px; border-radius: 22px; }
+.co-boutons span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 14px; color: #fff; text-shadow: 0 1px 3px rgb(10 8 40 / .7); }
+.co-boutons button:focus-visible { outline-offset: -4px; outline-color: #fff; }
+.co-fiche { padding: 14px 2px 2px; }
+.co-fiche h3 { font: 650 21px/1.2 var(--titre); }
+.co-fiche p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; color: var(--texte); text-wrap: pretty; }
+.co-fiche .co-lien { font-size: 14px; color: var(--texte-2); }
+.co-fiche .lien { margin-top: 4px; font-size: 14px; color: var(--texte-2); }
+.co-masques { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; margin: 14px 0 16px; }
+.co-masques > p { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--texte-2); }
+.co-masques button { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 8px 2px 9px; border-radius: 16px; font-size: 13px; font-weight: 550; line-height: 1.2; color: var(--texte-2); transition: background .16s, color .16s; }
+.co-masques button:hover { background: var(--creux); }
+.co-masques svg, .co-hasard span { width: 54px; height: 54px; border-radius: 17px; background: #14112f; transition: scale .3s var(--ressort); }
+.co-masques button:hover svg, .co-masques button:hover span { scale: 1.07; }
+.co-masques button[aria-pressed=true], .co-balles button[aria-pressed=true] { color: var(--texte); background: var(--creux); box-shadow: inset 0 0 0 2px var(--balle); }
+.co-hasard span { display: grid; place-items: center; background: var(--creux); color: var(--texte); font: 700 25px var(--titre); }
+.co-balles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.co-balles button { display: grid; justify-items: center; gap: 5px; padding: 10px 2px 9px; border-radius: 16px; font-size: 13px; font-weight: 550; line-height: 1.2; color: var(--texte-2); transition: background .16s; }
+.co-balles button:hover { background: var(--creux); }
+.co-balles svg { width: 40px; height: 40px; transition: rotate .6s var(--ressort); }
+.co-balles button:hover svg { rotate: 60deg; }
 
 /* Une remarque de l'application, au milieu du fil. */
 .carte { background: var(--surface); border-radius: 24px; padding: 20px 22px; box-shadow: var(--ombre); }

@@ -24,7 +24,7 @@ from ctypes import wintypes
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-NOM, VERSION, CLE = "Sabi Pass Pass", "1.0", "SabiPassPass"
+NOM, VERSION, CLE = "Sabi Pass Pass", "1.1", "SabiPassPass"
 ICI = Path(__file__).resolve().parent
 LOCAL = Path(os.environ["LOCALAPPDATA"])
 CIBLE = Path(os.environ.get("SPP_CIBLE") or LOCAL / "Programs" / NOM)

@@ -101,11 +101,16 @@
 <dialog id="reglages" aria-labelledby="reglages-titre">
   <button class="fermer" data-fermer aria-label="Fermer"></button>
   <h2 id="reglages-titre">Réglages</h2>
-  <p id="bilan"></p>
-  <div class="defile">
+  <div class="onglets" id="r-volets"><button type="button" data-volet="r-pratique" aria-pressed="true">Pratique</button><button type="button" data-volet="r-troupe" aria-pressed="false">La troupe</button></div>
+  <div class="defile" id="r-troupe" hidden></div>
+  <div class="defile" id="r-pratique">
+    <p id="bilan"></p>
     <label class="choix-ligne"><b>Me prévenir</b><small>Une notification Windows quand quelque chose arrive et que cette fenêtre est derrière les autres.</small><input type="checkbox" id="r-prevenir"></label>
     <label class="choix-ligne"><b>Petits sons</b><small>Quand un fichier arrive, et pendant le jeu.</small><input type="checkbox" id="r-sons"></label>
+    <label class="choix-ligne r-volume" id="r-volume" hidden><b>Volume</b><input type="range" min="5" max="100" step="5"></label>
     <label class="choix-ligne"><b>Photos HEIC en JPG</b><small>Converties dès l'arrivée, pour s'ouvrir partout. Les originaux restent dans un dossier à part.</small><input type="checkbox" id="r-jpg"></label>
+    <div class="choix-ligne" id="r-reception" role="group" aria-labelledby="r-reception-nom"><b id="r-reception-nom">Où arrivent les fichiers</b><small role="status"></small>
+      <div class="r-actes"><button type="button" class="lien" data-q="parcourir">Choisir un autre dossier</button><button type="button" class="lien" data-q="origine">Revenir au dossier habituel</button></div></div>
     <div class="choix-ligne" role="group" aria-labelledby="r-ranger"><b id="r-ranger">Ranger les fichiers reçus</b>
       <div class="onglets" id="r-rangement"><button type="button" data-r="">Ensemble</button><button type="button" data-r="jour">Par jour</button><button type="button" data-r="appareil">Par iPhone</button></div></div>
     <label class="choix-ligne"><b>Toujours prêt</b><small>Démarre avec Windows et reste près de l'heure, fenêtre fermée. Il le faut pour la copie du soir et l'envoi automatique.</small><input type="checkbox" id="r-fond"></label>
@@ -117,7 +122,7 @@
 
 <dialog id="vider" aria-labelledby="vider-titre">
   <h2 id="vider-titre">Effacer la conversation ?</h2>
-  <p>Les fichiers déjà reçus restent dans Téléchargements, dossier iPhone. Ce qui n'est pas encore arrivé sur un iPhone ne partira plus.</p>
+  <p>Les fichiers déjà reçus restent sur ce PC, dans ton dossier de réception. Ce qui n'est pas encore arrivé sur un iPhone ne partira plus.</p>
   <div class="rang">
     <button class="bouton fort" id="vider-oui">Effacer la conversation</button>
     <button class="bouton doux" data-fermer>Garder</button>

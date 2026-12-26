@@ -99,6 +99,9 @@ dialog p { line-height: 1.5; color: var(--texte-2); margin-top: 10px; text-wrap:
 dialog .rang { margin-top: 24px; }
 dialog .qr { margin: 22px auto 8px; width: 232px; }
 #qr { width: min(560px, calc(100vw - 32px)); }
+#reglages { width: min(540px, calc(100vw - 32px)); }
+#bilan { margin: 0 0 14px; }
+#r-troupe .onglets button { padding: 0 4px; }
 .ajout { display: flex; align-items: center; gap: 24px; margin-top: 22px; }
 .ajout .qr { margin: 0; width: 190px; }
 .ajout h3 { font: 650 19px/1.2 var(--titre); }
@@ -106,7 +109,7 @@ dialog .qr { margin: 22px auto 8px; width: 232px; }
 .ajout .lien { margin-top: 10px; color: var(--texte-2); font-size: 15px; }
 #code-dit:empty { display: none; }
 dialog h2 { padding-right: 40px; }
-.defile { margin: 20px -10px -12px 0; padding-right: 10px; max-height: min(430px, calc(100vh - 250px)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; }
+.defile { margin: 20px -10px -12px 0; padding-right: 10px; max-height: min(560px, calc(100vh - 240px)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; }
 #exports { grid-column: 1 / -1; display: grid; gap: 10px; }
 #exports:empty { display: none; }
 #exports > :first-child { margin-top: 10px; }

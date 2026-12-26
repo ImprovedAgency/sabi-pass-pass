@@ -2,7 +2,8 @@ import { $, el, icone, coche, Fil, ecouter, heure, taille, vitesse, duree, jour,
 import { Scene } from "./scene.js";
 import { Surprises } from "./surprises.js";
 import { GUIDES, contexte, montrerEtape, points } from "./guide.js";
-import { sonsAllumes, allumerSons } from "./sons.js";
+import { sonsAllumes, allumerSons, volumeSons, reglerVolume } from "./sons.js";
+import { Coulisses } from "./coulisses.js";
 import { Carte, compte, formulaire } from "./boitier.js";
 import { Mur } from "./mur.js";
 
@@ -68,6 +69,7 @@ const scene = surprises.scene = new Scene($("scene"), {
   surAppareil: id => viser(id),
 });
 
+let coulisses = null; // la petite scène des réglages, montée la première fois qu'on l'ouvre
 const partChez = (f, q) => f.chez[q] ? 1 : Math.min(1, (vif?.servis[f.id]?.[q] || 0) / (f.taille || 1));
 const moyenne = (liste, de) => liste.reduce((s, x) => s + de(x), 0) / (liste.length || 1);
 
@@ -196,11 +198,12 @@ function afficher() {
   for (const id of choix) if (!appareil(id)) choix.delete(id);
   const plus = plusieurs();
   scene.troupeDe([
-    { id: "pc", genre: "pc", couleur: "indigo", nom: "Ce PC", present: !coupe },
+    { id: "pc", genre: "pc", couleur: "indigo", nom: "Ce PC", present: !coupe, caractere: vif.reglages.caractere },
     ...vif.appareils.map(a => ({ ...a, present: a.present && !coupe, choix: plus, ecarte: choix.size > 0 && !choix.has(a.id) })),
   ]);
   scene.couler(coupe ? [] : vif.appareils.flatMap(a => [{ de: "pc", vers: a.id, debit: a.versTel }, { de: a.id, vers: "pc", debit: a.versPc }]));
   scene.jouer(vif.balle);
+  coulisses?.maj();
   raconter();
   fil.progres();
   montrerPour();
@@ -452,8 +455,6 @@ addEventListener("drop", async e => {
     alerter("Ce dossier n'a pas pu être lu en entier. Dépose directement les fichiers.");
   }
 });
-addEventListener("pointermove", e => { if (e.pointerType === "mouse") scene.regarder([e.clientX, e.clientY]); });
-document.documentElement.addEventListener("pointerleave", () => scene.regarder(null));
 
 // Haut, haut, bas, bas, gauche, droite, gauche, droite, B, A.
 const CODE = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
@@ -556,11 +557,36 @@ function prevenir() {
 
 // ------------------------------------------------------------ réglages
 
+function voirVolet(id) {
+  for (const b of $("r-volets").children) { const oui = b.dataset.volet === id; b.setAttribute("aria-pressed", String(oui)); $(b.dataset.volet).hidden = !oui; }
+  if (id !== "r-troupe") return coulisses?.fermer();
+  coulisses ??= new Coulisses($("r-troupe"), { scene, surCaractere: (id, cle) => agir("caractere", { id, cle }), surBalle: balle => agir("reglages", { balle }) });
+  coulisses.ouvrir();
+}
+for (const b of $("r-volets").children) b.onclick = () => { voirVolet(b.dataset.volet); $(b.dataset.volet).scrollTop = 0; };
+$("reglages").addEventListener("close", () => coulisses?.fermer());
+
+function montrerReception(souci) {
+  const { chemin, origine } = vif.reception, voulu = vif.reglages.reception, note = $("r-reception").querySelector("small");
+  note.classList.toggle("ko", !!souci || (origine && !!voulu));
+  note.textContent = souci || (origine && voulu ? `${voulu} est introuvable pour l'instant. En attendant, tout arrive dans ${chemin}.` : chemin);
+  $("r-reception").querySelector("[data-q=origine]").hidden = !voulu;
+}
+for (const b of $("r-reception").querySelectorAll("[data-q]")) b.onclick = async () => {
+  b.disabled = true; // la fenêtre de Windows peut rester ouverte longtemps
+  const r = await fetch("/api/reception", { method: "POST", body: JSON.stringify({ quoi: b.dataset.q }), headers: { "X-Sabi": "1", "Content-Type": "application/json" } }).catch(() => null);
+  b.disabled = false;
+  montrerReception(r && !r.ok ? await r.text() : ""); // le refus se lit ici : en bas de la fenêtre, ce panneau le cacherait
+};
+
 function montrerReglages() {
   const { fichiers, octets, depuis } = vif.bilan;
   $("bilan").textContent = fichiers ? `${pluriel(fichiers, "fichier passé", "fichiers passés")} depuis le ${new Date(depuis * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}, ${taille(octets)} en tout.` : "Rien n'est encore passé par ici.";
   $("r-prevenir").checked = memoire("prevenir") === "1" && window.Notification?.permission === "granted";
   $("r-sons").checked = sonsAllumes();
+  $("r-volume").hidden = !sonsAllumes();
+  $("r-volume").querySelector("input").value = Math.round(volumeSons() * 100);
+  montrerReception();
   $("r-jpg").checked = vif.reglages.jpg;
   $("r-fond").checked = vif.reglages.fond;
   const soirs = vif.appareils.filter(a => a.soir);
@@ -571,8 +597,9 @@ function montrerReglages() {
   $("surprises-compte").textContent = `${surprises.compte} sur ${surprises.liste.length}`;
   surprises.dessiner($("surprises"));
 }
-$("b-reglages").onclick = () => { if (vif) { montrerReglages(); $("reglages").showModal(); chercherDossiers(); } };
-$("r-sons").onchange = e => allumerSons(e.target.checked);
+$("b-reglages").onclick = () => { if (vif) { montrerReglages(); $("reglages").showModal(); voirVolet($("r-volets").querySelector("[aria-pressed=true]").dataset.volet); chercherDossiers(); } };
+$("r-sons").onchange = e => { allumerSons(e.target.checked); $("r-volume").hidden = !e.target.checked; };
+$("r-volume").onchange = e => reglerVolume(e.target.value / 100);
 $("r-fond").onchange = e => agir("reglages", { fond: e.target.checked });
 $("r-jpg").onchange = e => agir("reglages", { jpg: e.target.checked });
 for (const b of $("r-rangement").children) b.onclick = async () => { const r = await agir("reglages", { rangement: b.dataset.r }); if (r) { vif.reglages = r; montrerReglages(); } };

@@ -65,6 +65,8 @@ def _patienter(faire):
 
 def poser(source, dossier, nom):
     """Donne à un fichier sa place définitive, sans jamais en remplacer un autre. Rend son chemin."""
+    if source.stat().st_dev != dossier.stat().st_dev:  # d'un disque à l'autre, on copie d'abord sous son nom provisoire
+        source = Path(shutil.move(source, dossier / source.name))
     return _patienter(lambda: source.rename(dossier / nom_libre(dossier, nom)))
 
 
@@ -76,7 +78,12 @@ def ecrire(fichier, texte):
 
 
 def verifier_place(dossier, taille, marge=500):
-    if taille > shutil.disk_usage(dossier).free - marge * 1024 * 1024:
+    try:
+        dossier.mkdir(parents=True, exist_ok=True)
+        libre = shutil.disk_usage(dossier).free
+    except OSError:  # une clé USB retirée, par exemple
+        raise web.HTTPInsufficientStorage(text="Le dossier de réception est introuvable sur le PC. Choisis-en un autre dans les réglages.") from None
+    if taille > libre - marge * 1024 * 1024:
         raise web.HTTPInsufficientStorage(text="Pas assez de place sur le disque du PC.")
 
 

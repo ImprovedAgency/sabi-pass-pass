@@ -4,6 +4,7 @@ import { Surprises } from "./surprises.js";
 import { Guide, contexte } from "./guide.js";
 import { attendus, Carte, compte, formulaire, jusqua } from "./boitier.js";
 import { sonsAllumes, allumerSons } from "./sons.js";
+import { Coulisses } from "./coulisses.js";
 import { entrer } from "./porte.js";
 import { Scanneur } from "./scanneur.js";
 import { comprendre, nomLocal, repond, retenir, retrouver } from "./trouver.js";
@@ -482,6 +483,7 @@ const scene = surprises.scene = new Scene($("scene"), {
   surSurprise: id => surprises.trouver(id),
   surPasse: () => poster("passe").catch(() => { if (vif) scene.jouer(vif.balle); }),
 });
+let coulisses = null; // la petite scène du menu, montée la première fois qu'on l'ouvre
 const somme = o => o.reduce((s, x) => s + (x || 0), 0);
 const fini = f => f.statut === "recu" || garde(f);
 const garde = f => f.statut === "partage" || f.statut === "enregistre"; // la personne en a fait quelque chose
@@ -608,11 +610,12 @@ function afficher() {
   proposerGuide();
   if ($("vue").open) legender();
   scene.troupeDe([
-    { id: "pc", genre: "pc", couleur: "indigo", nom: "Le PC", present: !coupe },
+    { id: "pc", genre: "pc", couleur: "indigo", nom: "Le PC", present: !coupe, caractere: vif.caracterePc },
     { ...moi, id: MOI, present: true },
   ]);
   scene.couler(coupe ? [] : [{ de: "pc", vers: MOI, debit: moi.versTel }, { de: MOI, vers: "pc", debit: moi.versPc }]);
   scene.jouer(balle);
+  coulisses?.maj();
   fil.progres();
   $("carte-perdu").hidden = !coupe || Date.now() - coupeDepuis < 9000;
   if (coupe) scene.dire("PC introuvable", "je le cherche");
@@ -828,7 +831,15 @@ document.addEventListener("visibilitychange", () => {
 });
 if (annonce) setTimeout(afficher, annonce - Date.now() + 50);
 
+$("r-troupe").ontoggle = () => {
+  if (!$("r-troupe").open) return coulisses?.fermer();
+  coulisses ??= new Coulisses($("coulisses"), { scene, souris: false, choisissable: id => id === MOI, surCaractere: (id, cle) => poster("caractere", { cle }).catch(() => alerter("Caractère non changé : le PC ne répond pas.")) });
+  coulisses.ouvrir();
+  setTimeout(() => $("r-troupe").scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+};
+$("renommer").addEventListener("close", () => $("r-troupe").open = false);
 $("b-nom").onclick = () => {
+  $("r-troupe").querySelector("small").textContent = "Ton personnage, leur énergie et le ciel.";
   $("nom").value = vif?.moi.nom || "";
   $("r-nom").open = false;
   $("r-nom").querySelector("small").textContent = vif?.moi.nom || "";

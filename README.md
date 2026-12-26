@@ -21,9 +21,10 @@ L'application s'ouvre et affiche un code. Vise-le avec l'appareil photo du tél�
 - **La boîte à médias** : un seul code pour un mariage, un anniversaire, un tournage. Chacun y dépose ses photos, rangées par personne.
 - **La balle brûlante** : un jeu de 2 à 24 joueurs, chacun sur son téléphone.
 - **La copie du soir** : les nouvelles photos de l'iPhone passent sur le PC à l'heure choisie.
+- **La troupe** : chaque appareil est un personnage, avec son caractère. Ils vivent sous un ciel qui suit l'heure, et la balle passe de l'un à l'autre.
 - « Envoyer au PC » dans le menu Partager de l'iPhone, clic droit sur Windows, glisser-déposer et Ctrl+V.
 
-Les fichiers reçus sont dans `Téléchargements\iPhone`.
+Les fichiers reçus sont dans `Téléchargements\iPhone`, ou dans le dossier choisi dans les réglages.
 
 ## Ce qu'il faut savoir
 
